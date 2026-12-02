@@ -40,4 +40,12 @@ export class UpdateCursoDto {
   @IsOptional()
   @IsBoolean()
   ambiente_teste?: boolean;
+
+  @IsOptional()
+  @IsString()
+  certificado_id?: string;
+
+  @IsOptional()
+  @IsString()
+  publico_alvo?: string;
 }

@@ -13,14 +13,10 @@ import {
 } from 'typeorm';
 import { Aula } from './aula.entity';
 import { Matricula } from '../jornada/matricula.entity';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from './quiz-policy';
+import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
 
 @Entity('questionarios')
 @Check('CHK_questionario_nota_minima', `nota_minima = ${QUIZ_PASS_PERCENTAGE}`)
-@Check(
-  'CHK_questionario_max_tentativas',
-  `max_tentativas = ${QUIZ_MAX_ATTEMPTS}`,
-)
 export class Questionario {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'uuid', unique: true }) id_aula!: string;
@@ -31,8 +27,10 @@ export class Questionario {
     default: QUIZ_PASS_PERCENTAGE,
   })
   nota_minima!: number;
-  @Column({ type: 'integer', default: QUIZ_MAX_ATTEMPTS })
-  max_tentativas!: number;
+
+  @Column({ type: 'integer', nullable: true, default: null })
+  max_tentativas?: number | null;
+
   @Column({ type: 'integer', default: 0 }) pontos_base!: number;
   @CreateDateColumn({ type: 'timestamptz' }) created_at!: Date;
   @UpdateDateColumn({ type: 'timestamptz' }) updated_at!: Date;

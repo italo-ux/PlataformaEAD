@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Award,
   FilePenLine,
   BarChart3,
   BookOpen,
@@ -9,7 +8,6 @@ import {
   Home,
   LogOut,
   Menu,
-  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
@@ -24,7 +22,6 @@ import type { User } from "../../data/userMock";
 import { clearAuthenticatedUser } from "../../services/userService";
 
 import courseService from "../../services/courseService";
-import certificateService from "../../services/certificateService";
 import journeyService, {
   type EnrollmentSummary,
 } from "../../services/journeyService";
@@ -32,7 +29,11 @@ import journeyService, {
 const mainItems = [
   { to: "/home", label: "HOME", icon: Home },
   { to: "/courses", label: "CURSOS", icon: BookOpen },
-  { to: "/feedback", label: "FEEDBACKS", icon: MessageSquareText },
+  { to: "/quem-somos", label: "QUEM SOMOS", icon: UsersRound },
+];
+
+const publicItems = [
+  { to: "/home", label: "INÍCIO", icon: Home },
   { to: "/quem-somos", label: "QUEM SOMOS", icon: UsersRound },
 ];
 
@@ -51,7 +52,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [nextCourse, setNextCourse] = useState<EnrollmentSummary | null>(null);
-  const [certificateCount, setCertificateCount] = useState<number | null>(null);
   const [courseCount, setCourseCount] = useState<number | null>(null);
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [summaryUnavailable, setSummaryUnavailable] = useState(false);
@@ -59,13 +59,12 @@ function AuthenticatedNavigation({ user }: { user: User }) {
   useEffect(() => {
     let cancelled = false;
     const refreshSummary = async () => {
-      if (user.role === "aluno") {
+      if (user.role === "aluno" || user.role === "funcionario") {
         const results = await Promise.allSettled([
           journeyService.listEnrollments(),
-          certificateService.list(),
         ]);
         if (cancelled) return;
-        const [enrollments, certificates] = results;
+        const [enrollments] = results;
         setSummaryUnavailable(enrollments.status === "rejected");
         if (enrollments.status === "fulfilled") {
           const active = enrollments.value
@@ -76,8 +75,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
             );
           setNextCourse(active[0] ?? null);
         }
-        if (certificates.status === "fulfilled")
-          setCertificateCount(certificates.value.length);
       } else if (user.role === "professor") {
         try {
           const courses = await courseService.listCourses();
@@ -133,7 +130,9 @@ function AuthenticatedNavigation({ user }: { user: User }) {
       ? "Aluno"
       : user.role === "professor"
         ? "Professor"
-        : "Administrador";
+        : user.role === "funcionario"
+          ? "Funcionário"
+          : "Administrador";
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     `group flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
@@ -300,44 +299,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
               Minha área
             </p>
             <div className="mt-3 space-y-1.5">
-              {user.role === "admin" && (
-                <NavLink
-                  to="/certificados"
-                  onClick={closeMobile}
-                  className={itemClass}
-                  title={collapsed ? "Certificados" : undefined}
-                >
-                  <Award size={20} className="shrink-0" />
-                  <span className={labelClass}>Certificados</span>
-                </NavLink>
-              )}
-              {user.role === "aluno" && (
-                <>
-                  <Link
-                    to="/dashboard?aba=certificados"
-                    onClick={closeMobile}
-                    className={itemClass({
-                      isActive:
-                        location.pathname === "/dashboard" &&
-                        new URLSearchParams(location.search).get("aba") ===
-                          "certificados",
-                    })}
-                    title="Certificados"
-                    aria-label="Certificados"
-                  >
-                    <Award size={20} className="shrink-0" />
-                    <span className={labelClass}>Certificados</span>
-                    {certificateCount !== null && (
-                      <span
-                        aria-hidden="true"
-                        className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${collapsed ? "lg:hidden" : ""}`}
-                      >
-                        {certificateCount}
-                      </span>
-                    )}
-                  </Link>
-                </>
-              )}
               {user.role === "professor" && (
                 <div
                   className={`space-y-1 rounded-2xl border border-white/10 bg-white/5 p-1 ${collapsed ? "lg:border-transparent lg:bg-transparent lg:p-0" : ""}`}
@@ -391,18 +352,11 @@ function AuthenticatedNavigation({ user }: { user: User }) {
                   </Link>
                 </div>
               )}
-              {user.role === "aluno" && (
+              {(user.role === "aluno" || user.role === "funcionario") && (
                 <NavLink
                   to="/dashboard"
                   onClick={closeMobile}
-                  className={() =>
-                    itemClass({
-                      isActive:
-                        location.pathname === "/dashboard" &&
-                        new URLSearchParams(location.search).get("aba") !==
-                          "certificados",
-                    })
-                  }
+                  className={itemClass}
                   title={collapsed ? "Meu Desempenho" : undefined}
                 >
                   <BarChart3 size={20} className="shrink-0" />
@@ -435,9 +389,9 @@ function AuthenticatedNavigation({ user }: { user: User }) {
           </div>
 
           <div
-            className={`mx-3 mb-5 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
+            className={`mx-3 mb-5 mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
           >
-            {user.role === "aluno" ? (
+            {user.role === "aluno" || user.role === "funcionario" ? (
               <>
                 <p className="text-xs font-semibold text-blue-300">
                   Sua próxima aula
@@ -536,7 +490,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
             >
               <Menu size={21} />
             </button>
-
           </div>
 
           <Link
@@ -577,7 +530,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
           />
         </div>
         <div className="nav-links hidden items-center gap-7 lg:flex">
-          {mainItems.map((item) => (
+          {publicItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -615,7 +568,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
       {mobileOpen && (
         <div className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg lg:hidden">
           <div className="space-y-1">
-            {mainItems.map((item) => (
+            {publicItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

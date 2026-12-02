@@ -22,7 +22,7 @@ import { TrilhasService } from './trilhas.service';
 
 @Controller('trilhas')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+@Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN, UserRole.FUNCIONARIO)
 export class TrilhasController {
   constructor(private readonly trilhasService: TrilhasService) {}
 

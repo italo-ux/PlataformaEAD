@@ -20,8 +20,8 @@ import { CreateAulaDto } from './dto/create-aula.dto';
 import { UpdateAulaDto } from './dto/update-aula.dto';
 import { Matricula } from '../jornada/matricula.entity';
 import { extractYoutubeVideoId } from './youtube-video.util';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from './quiz-policy';
-import { Curso, CursoStatus } from './curso.entity';
+import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
+import { CursoStatus } from './curso.entity';
 import { YoutubeVideoValidationService } from './youtube-video-validation.service';
 import { AulaPdf } from './aula-pdf.entity';
 import { parsePdfAttachment } from './pdf-attachment.util';
@@ -44,7 +44,6 @@ export class AulasService {
     actor: AuthenticatedUser,
   ) {
     const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
     await this.ensureCourseStructureIsEditable(cursoId);
 
     const ordem =
@@ -123,8 +122,7 @@ export class AulasService {
     lessonIds: string[],
     actor: AuthenticatedUser,
   ) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
+    await this.cursosService.findManageable(cursoId, actor);
     await this.ensureCourseStructureIsEditable(cursoId);
     const lessons = await this.aulasRepository.find({
       where: { curso: { id: cursoId } },
@@ -199,8 +197,7 @@ export class AulasService {
     updateAulaDto: UpdateAulaDto,
     actor: AuthenticatedUser,
   ) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
+    await this.cursosService.findManageable(cursoId, actor);
     await this.ensureCourseStructureIsEditable(cursoId);
     const aula = await this.findOne(cursoId, aulaId);
     const tipo = updateAulaDto.tipo ?? aula.tipo ?? AulaTipo.VIDEO;
@@ -320,8 +317,7 @@ export class AulasService {
   }
 
   async remove(cursoId: string, aulaId: string, actor: AuthenticatedUser) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
+    await this.cursosService.findManageable(cursoId, actor);
     await this.ensureCourseStructureIsEditable(cursoId);
     const aula = await this.findOne(cursoId, aulaId);
     await this.aulasRepository.remove(aula);
@@ -362,14 +358,6 @@ export class AulasService {
     aula.youtube_proxima_validacao_em =
       this.youtubeValidation!.nextValidationAt(aula.youtube_validado_em);
     return this.aulasRepository.save(aula);
-  }
-
-  private ensureCourseIsDraft(course: Curso) {
-    if (course.status !== CursoStatus.RASCUNHO) {
-      throw new ConflictException(
-        'Cursos publicados não podem ser editados. Se um vídeo estiver indisponível, altere somente a URL pelo modo de reparo.',
-      );
-    }
   }
 
   private async ensureCourseStructureIsEditable(courseId: string) {
@@ -454,7 +442,7 @@ export class AulasService {
       manager.create(Questionario, {
         id_aula: aula.id,
         nota_minima: QUIZ_PASS_PERCENTAGE,
-        max_tentativas: QUIZ_MAX_ATTEMPTS,
+        max_tentativas: input.max_tentativas ?? null,
         pontos_base: input.pontos_base ?? 0,
       }),
     );

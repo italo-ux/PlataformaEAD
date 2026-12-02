@@ -7,6 +7,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Footer from "../components/Footer/Footer";
 import Navbar from "../components/Navbar/Navbar";
 import { useAuth } from "../context/auth-context";
@@ -165,6 +166,13 @@ function CertificatePreview({ template }: { template: CertificateTemplate }) {
 
 export default function CertificateTemplatesPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  
+  const redirectTarget = searchParams.get("redirect");
+  const returnCourseId = searchParams.get("courseId");
+  const openCreateOnMount = searchParams.get("novo") === "1";
+
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
   const [draft, setDraft] = useState<CertificateTemplate | null>(null);
   const [status, setStatus] = useState("");
@@ -183,7 +191,13 @@ export default function CertificateTemplatesPage() {
         const legacy = loadLegacyTemplates();
         if (legacy.length) await certificateService.syncLegacyTemplates(legacy);
         const loaded = await certificateService.listTemplates();
-        if (!cancelled) setTemplates(loaded);
+        if (!cancelled) {
+          setTemplates(loaded);
+          // Se veio com o parâmetro "novo=1" na URL, abre automaticamente o editor de novo modelo
+          if (openCreateOnMount) {
+            setDraft({ ...emptyTemplate, logos: [], signatures: [] });
+          }
+        }
       } catch (reason) {
         if (!cancelled) {
           setError(reason instanceof Error ? reason.message : "Não foi possível carregar os modelos.");
@@ -193,7 +207,7 @@ export default function CertificateTemplatesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [openCreateOnMount]);
 
   const addImages = async (event: ChangeEvent<HTMLInputElement>, kind: "logos" | "signatures") => {
     const files = Array.from(event.target.files ?? []);
@@ -275,6 +289,13 @@ export default function CertificateTemplatesPage() {
       const saved = exists
         ? await certificateService.updateTemplate(id, input)
         : await certificateService.createTemplate(input);
+
+      // Se veio do fluxo de edição do curso, redireciona de volta para a aba de certificado do curso
+      if (redirectTarget === "course" && returnCourseId) {
+        navigate(`/courses/${returnCourseId}/editar?step=certificado`);
+        return;
+      }
+
       setTemplates((current) => exists
         ? current.map((template) => template.id === saved.id ? saved : template)
         : [...current, saved]);
@@ -295,7 +316,7 @@ export default function CertificateTemplatesPage() {
       setTemplates((current) => current.map((template) => ({
         ...template,
         isDefault: template.id === id,
-      })));
+      })))
       setStatus("Modelo padrão atualizado. Ele será usado somente nas próximas emissões.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível definir o modelo padrão.");
@@ -441,7 +462,13 @@ export default function CertificateTemplatesPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setDraft(null)}
+                  onClick={() => {
+                    if (redirectTarget === "course" && returnCourseId) {
+                      navigate(`/courses/${returnCourseId}/editar?step=certificado`);
+                    } else {
+                      setDraft(null);
+                    }
+                  }}
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                   aria-label="Fechar editor"
                   disabled={uploading || saving}
@@ -592,7 +619,13 @@ export default function CertificateTemplatesPage() {
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setDraft(null)}
+                  onClick={() => {
+                    if (redirectTarget === "course" && returnCourseId) {
+                      navigate(`/courses/${returnCourseId}/editar?step=certificado`);
+                    } else {
+                      setDraft(null);
+                    }
+                  }}
                   className="h-11 rounded-xl border border-slate-200 px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
                   disabled={uploading || saving}
                 >

@@ -11,6 +11,7 @@ import { Aula } from './aula.entity';
 export enum CursoStatus {
   RASCUNHO = 'rascunho',
   PUBLICADO = 'publicado',
+  ARQUIVADO = 'arquivado',
 }
 
 @Entity('cursos')
@@ -61,4 +62,7 @@ export class Curso {
 
   @OneToMany(() => Aula, (aula) => aula.curso)
   aulas!: Aula[];
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  publico_alvo!: string | null;
 }

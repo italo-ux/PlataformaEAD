@@ -10,7 +10,7 @@ import { AuthenticatedUser } from '../auth/authenticated-user.interface';
 import { Certificado } from '../certificados/certificado.entity';
 import { CertificateIssuanceService } from '../certificados/certificate-issuance.service';
 import { AulaTipo } from '../cursos/aula.entity';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
+import { QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
 import {
   Questionario,
   RespostaQuestionario,
@@ -65,8 +65,17 @@ export class QuestionarioService {
       });
     if (!attempt) return null;
 
-    const attemptsRemaining = Math.max(0, QUIZ_MAX_ATTEMPTS - attempt.numero);
-    const revealAnswerKey = !attempt.aprovado && attemptsRemaining === 0;
+    const maxAttempts = quiz.max_tentativas ?? null;
+    const attemptsRemaining =
+      maxAttempts !== null && maxAttempts > 0
+        ? Math.max(0, maxAttempts - attempt.numero)
+        : 999;
+    const revealAnswerKey =
+      !attempt.aprovado &&
+      maxAttempts !== null &&
+      maxAttempts > 0 &&
+      attemptsRemaining === 0;
+
     const questionsById = new Map(
       quiz.perguntas.map((question) => [question.id, question]),
     );
@@ -110,9 +119,6 @@ export class QuestionarioService {
       if (!lockedEnrollment)
         throw new ForbiddenException('Inicie o curso antes de responder.');
 
-      // PostgreSQL não permite FOR UPDATE no lado anulável de LEFT JOINs.
-      // A matrícula já está bloqueada; carregamos as relações em uma segunda
-      // consulta, ainda dentro da mesma transação e sob o mesmo lock.
       const enrollment = await enrollmentRepository.findOne({
         where: { id: lockedEnrollment.id },
         relations: { curso: true, usuario: true, aulas: { aula: true } },
@@ -149,9 +155,16 @@ export class QuestionarioService {
           id_questionario: quiz.id,
           id_matricula: enrollment.id,
         });
-      if (previousAttempts >= QUIZ_MAX_ATTEMPTS) {
+
+      if (
+        quiz.max_tentativas !== null &&
+        quiz.max_tentativas !== undefined &&
+        quiz.max_tentativas > 0 &&
+        previousAttempts >= quiz.max_tentativas
+      ) {
         throw new ConflictException('O limite de tentativas foi atingido.');
       }
+
       if (input.respostas.length !== quiz.perguntas.length) {
         throw new BadRequestException(
           'Responda todas as perguntas antes de finalizar.',
@@ -236,8 +249,16 @@ export class QuestionarioService {
         await this.refreshEnrollment(manager, enrollment, progress);
       }
 
-      const attemptsRemaining = Math.max(0, QUIZ_MAX_ATTEMPTS - attempt.numero);
-      const revealAnswerKey = !approved && attemptsRemaining === 0;
+      const maxAttempts = quiz.max_tentativas ?? null;
+      const attemptsRemaining =
+        maxAttempts !== null && maxAttempts > 0
+          ? Math.max(0, maxAttempts - attempt.numero)
+          : 999;
+      const revealAnswerKey =
+        !approved &&
+        maxAttempts !== null &&
+        maxAttempts > 0 &&
+        attemptsRemaining === 0;
 
       return {
         tentativa_id: attempt.id,

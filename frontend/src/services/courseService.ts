@@ -10,22 +10,25 @@ export interface Curso {
   nivel: string | null;
   ambiente_teste: boolean;
   id_instrutor: string;
-  status: "rascunho" | "publicado";
+  status: "rascunho" | "publicado" | "arquivado";
+  certificado_id?: string | null;
   publicado_em?: string | null;
   conteudo_indisponivel?: boolean;
   validacao_pendente?: boolean;
   status_conteudo?: "disponivel" | "indisponivel" | "validacao_pendente";
   videos_indisponiveis?: Array<{ id: string; titulo: string }>;
+  publico_alvo?: string | null;
 }
 
 export interface CursoInput {
-  nome: string;
+  nome?: string;
   descricao?: string;
   url_foto?: string;
   carga_horaria?: number;
   categoria?: string;
-  nivel?: string;
   ambiente_teste?: boolean;
+  certificado_id?: string; 
+  publico_alvo?: string;
 }
 
 export interface Aula {
@@ -64,19 +67,22 @@ export interface PerguntaQuestionario {
 export interface Questionario {
   id?: string;
   nota_minima: number;
-  max_tentativas: number;
+  max_tentativas: number | null;
   pontos_base?: number;
   perguntas: PerguntaQuestionario[];
 }
 
 export interface AulaInput {
   titulo: string;
-  descricao?: string;
-  tipo?: AulaTipo;
-  url_video?: string;
-  duracao_segundos?: number;
-  questionario?: Questionario;
-  pdf_arquivo?: { nome_arquivo: string; dados_base64: string };
+  descricao?: string | null;
+  tipo: AulaTipo;
+  url_video?: string | null;
+  duracao_segundos?: number | null;
+  questionario?: Questionario | null;
+  pdf_arquivo?: {
+    nome_arquivo: string;
+    dados_base64: string;
+  } | null;
 }
 
 function getErrorMessage(data: unknown, fallback: string) {
@@ -111,6 +117,10 @@ const courseService = {
     request<void>(`/cursos/${id}`, { method: "DELETE" }),
   publishCourse: (id: string) =>
     request<Curso>(`/cursos/${id}/publicar`, { method: "POST" }),
+  archiveCourse: (id: string) =>
+    request<Curso>(`/cursos/${id}/arquivar`, { method: "PATCH" }),
+  unarchiveCourse: (id: string) =>
+    request<Curso>(`/cursos/${id}/reativar`, { method: "PATCH" }),
   listLessons: (courseId: string) =>
     request<Aula[]>(`/cursos/${courseId}/aulas`),
   createLesson: (courseId: string, aula: AulaInput) =>

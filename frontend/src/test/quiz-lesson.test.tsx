@@ -19,7 +19,7 @@ const lesson: JourneyLesson = {
   questionario: {
     id: "22222222-2222-4222-8222-222222222222",
     nota_minima: 70,
-    max_tentativas: 3,
+    max_tentativas: 999,
     pontos_base: 0,
     perguntas: [
       {
@@ -126,5 +126,39 @@ describe("QuizLesson", () => {
     expect(await screen.findByText(/gabarito foi liberado/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Finalizar questionário" })).toBeNull();
     expect(screen.getByText("Correta").closest("label")?.className).toContain("emerald");
+  });
+
+  it("permite tentativas ilimitadas quando max_tentativas é null", async () => {
+    const unlimitedLesson: JourneyLesson = {
+      ...lesson,
+      questionario: {
+        ...lesson.questionario!,
+        max_tentativas: null,
+      },
+    };
+
+    vi.spyOn(journeyService, "getQuizResult").mockResolvedValue(null);
+    vi.spyOn(journeyService, "submitQuiz").mockResolvedValue({
+      tentativa_id: "attempt-10",
+      numero: 10,
+      acertos: 0,
+      total_perguntas: 1,
+      percentual: 0,
+      aprovado: false,
+      pontos_obtidos: 0,
+      tentativas_restantes: 999,
+      gabarito_disponivel: false,
+      respostas: [],
+    });
+
+    const user = userEvent.setup();
+    render(<QuizLesson courseId="course" lesson={unlimitedLesson} isStudent canSubmit onCompleted={vi.fn()} />);
+
+    await screen.findByRole("button", { name: "Finalizar questionário" });
+    await user.click(screen.getByRole("radio", { name: "Incorreta" }));
+    await user.click(screen.getByRole("button", { name: "Finalizar questionário" }));
+
+    expect(screen.getByRole("button", { name: "Nova tentativa" })).toBeTruthy();
+    expect(screen.queryByText(/gabarito foi liberado/i)).toBeNull();
   });
 });

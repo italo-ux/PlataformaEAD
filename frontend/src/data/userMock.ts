@@ -1,4 +1,4 @@
-export type UserRole = "aluno" | "professor" | "admin";
+export type UserRole = "aluno" | "professor" | "admin" | "funcionario";
 export type UserId = number | string;
 
 export interface User {
@@ -42,10 +42,21 @@ export const rolePermissions: Record<UserRole, UserPermissions> = {
     canCreateCourses: true,
     canCreateTeachers: true,
   },
+  funcionario: {
+    canAccessCourses: true,
+    canAccessPerformance: true,
+    canCreateCourses: false,
+    canCreateTeachers: false,
+  },
 };
 
 export function isUserRole(role: unknown): role is UserRole {
-  return role === "aluno" || role === "professor" || role === "admin";
+  return (
+    role === "aluno" ||
+    role === "professor" ||
+    role === "admin" ||
+    role === "funcionario"
+  );
 }
 
 export function canAccessCourses(user: User | null) {
@@ -70,4 +81,8 @@ export function canCreateTeachers(user: User | null) {
 
 export function canAccessAdminDashboard(user: User | null) {
   return user?.role === "admin";
+}
+
+export function canAccessFuncionarioDashboard(user: User | null) {
+  return user?.role === "funcionario";
 }

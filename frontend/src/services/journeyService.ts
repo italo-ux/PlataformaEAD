@@ -128,11 +128,19 @@ export class JourneyRequestError extends Error {
 }
 
 async function read<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
+
   if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as
-      | { message?: string | string[] }
-      | null;
-    const message = data?.message;
+    const errorData = data as { message?: string | string[] } | null;
+    const message = errorData?.message;
     throw new JourneyRequestError(
       Array.isArray(message)
         ? message.join(" ")
@@ -140,7 +148,8 @@ async function read<T>(response: Response): Promise<T> {
       response.status,
     );
   }
-  return response.json() as Promise<T>;
+
+  return data as T;
 }
 
 const journeyService = {

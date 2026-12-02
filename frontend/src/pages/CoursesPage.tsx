@@ -22,8 +22,9 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const filter = searchParams.get("filtro");
+  
   const professorFilter =
-    user?.role === "professor" && (filter === "meus" || filter === "rascunhos")
+    user?.role === "professor" && (filter === "meus" || filter === "rascunhos" || filter === "arquivados")
       ? filter
       : null;
 
@@ -45,18 +46,24 @@ export default function CoursesPage() {
     () =>
       courses.filter((course) => {
         const owned = String(course.id_instrutor) === String(user?.id);
-        if (professorFilter === "meus" && !owned) return false;
-        if (
-          professorFilter === "rascunhos" &&
-          (!owned || course.status !== "rascunho")
-        )
-          return false;
+        
+        if (professorFilter === "meus") {
+          if (!owned || course.status === "arquivado") return false;
+        } else if (professorFilter === "rascunhos") {
+          if (!owned || course.status !== "rascunho") return false;
+        } else if (professorFilter === "arquivados") {
+          if (!owned || course.status !== "arquivado") return false;
+        } else {
+          // Na aba "Todos", ocultar arquivados para não instrutores ou exibir se for o dono
+          if (course.status === "arquivado" && !owned) return false;
+        }
+
         return includesSearch(course, search.trim());
       }),
     [courses, professorFilter, search, user?.id],
   );
 
-  const setFilter = (next: "meus" | "rascunhos" | null) => {
+  const setFilter = (next: "meus" | "rascunhos" | "arquivados" | null) => {
     const params = new URLSearchParams(searchParams);
     if (next) params.set("filtro", next);
     else params.delete("filtro");
@@ -68,7 +75,9 @@ export default function CoursesPage() {
       ? "Meus cursos"
       : professorFilter === "rascunhos"
         ? "Rascunhos"
-        : "Cursos";
+        : professorFilter === "arquivados"
+          ? "Cursos Arquivados"
+          : "Cursos";
 
   return (
     <div className="min-h-screen bg-[#f3f4f6] text-slate-950">
@@ -103,7 +112,7 @@ export default function CoursesPage() {
           </div>
           {user?.role === "professor" && (
             <div
-              className="mb-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+              className="mb-6 inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm gap-1"
               aria-label="Filtrar cursos"
             >
               <button
@@ -126,6 +135,13 @@ export default function CoursesPage() {
                 className={`rounded-lg px-4 py-2 text-sm font-bold ${professorFilter === "rascunhos" ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}
               >
                 Rascunhos
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilter("arquivados")}
+                className={`rounded-lg px-4 py-2 text-sm font-bold ${professorFilter === "arquivados" ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}
+              >
+                Arquivados
               </button>
             </div>
           )}
@@ -150,7 +166,7 @@ export default function CoursesPage() {
                 <article
                   key={course.id}
                   onClick={() => navigate(`/courses/${course.id}`)}
-                  className="cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                  className="relative cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
                 >
                   <div className="h-40 bg-slate-200">
                     {course.url_foto ? (
@@ -170,11 +186,18 @@ export default function CoursesPage() {
                       <p className="text-xs font-bold uppercase text-blue-600">
                         {course.categoria ?? "Curso"}
                       </p>
-                      {course.status === "rascunho" && (
-                        <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800">
-                          Rascunho
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {course.status === "rascunho" && (
+                          <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800">
+                            Rascunho
+                          </span>
+                        )}
+                        {course.status === "arquivado" && (
+                          <span className="rounded-full bg-slate-200 px-2 py-1 text-[11px] font-bold text-slate-700">
+                            Arquivado
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <h2 className="mt-1 text-lg font-black text-[#25304a]">
                       {course.nome}
@@ -209,7 +232,9 @@ export default function CoursesPage() {
                   ? "Ainda não há cursos cadastrados."
                   : professorFilter === "rascunhos"
                     ? "Você não possui cursos em rascunho."
-                    : "Ajuste sua busca ou filtro para encontrar outros cursos."}
+                    : professorFilter === "arquivados"
+                      ? "Você não possui cursos arquivados."
+                      : "Ajuste sua busca ou filtro para encontrar outros cursos."}
               </p>
             </div>
           )}

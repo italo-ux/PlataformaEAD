@@ -56,7 +56,7 @@ export default function DashboardAluno() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user?.role !== "aluno") return;
+    if (user?.role !== "aluno" && user?.role !== "funcionario") return;
     let cancelled = false;
     Promise.all([journeyService.listEnrollments(), certificateService.list()])
       .then(([enrollmentData, certificateData]) => {
@@ -102,7 +102,9 @@ export default function DashboardAluno() {
   }, [enrollments]);
 
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "aluno") return <Navigate to="/home" replace />;
+  if (user.role !== "aluno" && user.role !== "funcionario") {
+    return <Navigate to="/home" replace />;
+  }
 
   const quickStats = [
     {
@@ -132,7 +134,7 @@ export default function DashboardAluno() {
       <header className="border-b border-blue-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <p className="text-sm font-bold uppercase tracking-wide text-blue-600">
-            Painel do aluno
+            Painel de Desempenho
           </p>
           <h1 className="mt-2 text-4xl font-black text-[#25304a]">
             Olá, {user.name}
@@ -178,7 +180,7 @@ export default function DashboardAluno() {
           })}
         </section>
 
-        <nav className="mt-8" aria-label="Abas do painel do aluno">
+        <nav className="mt-8" aria-label="Abas do painel de desempenho">
           <div className="flex flex-wrap gap-2 overflow-x-auto pb-2" role="tablist">
             {tabButtons.map((tab) => {
               const Icon = tab.icon;
@@ -206,7 +208,7 @@ export default function DashboardAluno() {
         {studentDashboardUsesDemoData &&
           (activeTab === "conquistas" || activeTab === "ranking") && (
             <p role="note" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
-              Dados demonstrativos: esta aba ainda não reflete o progresso real dos alunos.
+              Dados demonstrativos: esta aba ainda não reflete o progresso real.
             </p>
           )}
 

@@ -39,4 +39,8 @@ export class CreateCursoDto {
   @IsOptional()
   @IsBoolean()
   ambiente_teste?: boolean;
+
+  @IsOptional()
+  @IsString()
+  publico_alvo?: string;
 }

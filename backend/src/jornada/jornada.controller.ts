@@ -37,7 +37,7 @@ export class JornadaController {
   ) {}
 
   @Get('cursos/:courseId/aulas/:lessonId/questionario/tentativas')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   getLatestQuestionarioResult(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -51,7 +51,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/questionario/tentativas')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   submitQuestionario(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -67,7 +67,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/pdf/concluir')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   completePdfLesson(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -81,7 +81,12 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/validar-video')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   validateVideo(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -95,7 +100,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/matricula')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   enroll(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Req() request: Request & { user: AuthenticatedUser },
@@ -104,7 +109,7 @@ export class JornadaController {
   }
 
   @Get('usuarios/me/matriculas')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   listEnrollments(@Req() request: Request & { user: AuthenticatedUser }) {
     return this.jornadaService.listEnrollments(request.user);
   }
@@ -116,7 +121,12 @@ export class JornadaController {
   }
 
   @Get('cursos/:courseId/jornada')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   getJourney(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Req() request: Request & { user: AuthenticatedUser },
@@ -125,7 +135,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/progresso')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   legacyProgress() {
     throw new GoneException(
       'Este endpoint foi substituído por sessões de reprodução. Atualize o player.',
@@ -133,7 +143,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/reproducao')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   startPlayback(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -144,7 +154,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/reproducao/:sessionId/heartbeat')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   @HttpCode(HttpStatus.OK)
   heartbeat(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
@@ -163,7 +173,7 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/reproducao/:sessionId/encerrar')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   @HttpCode(HttpStatus.OK)
   endPlayback(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,

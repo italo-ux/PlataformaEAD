@@ -14,6 +14,7 @@ import { CertificateIssuanceService } from '../certificados/certificate-issuance
 import { Aula, AulaTipo } from '../cursos/aula.entity';
 import { AulaPdf } from '../cursos/aula-pdf.entity';
 import { CursosService } from '../cursos/cursos.service';
+import { CursoStatus } from '../cursos/curso.entity';
 import { Matricula } from './matricula.entity';
 import { ProgressoAula } from './progresso-aula.entity';
 
@@ -37,9 +38,13 @@ export class JornadaService {
 
   async enroll(courseId: string, actor: AuthenticatedUser) {
     const user = await this.usersRepository.findOneBy({ id: actor.userId });
-    if (!user || !user.is_verified || user.role !== UserRole.ALUNO) {
+    if (
+      !user ||
+      !user.is_verified ||
+      (user.role !== UserRole.ALUNO && user.role !== UserRole.FUNCIONARIO)
+    ) {
       throw new ForbiddenException(
-        'Somente alunos verificados podem iniciar cursos.',
+        'Somente alunos e funcionários verificados podem iniciar cursos.',
       );
     }
 
@@ -50,6 +55,11 @@ export class JornadaService {
     if (existing) return this.getJourney(courseId, actor);
 
     const course = await this.cursosService.findOne(courseId, actor);
+    if (course.status === CursoStatus.ARQUIVADO) {
+      throw new ConflictException(
+        'Este curso está arquivado e não aceita novas matrículas.',
+      );
+    }
     if (!course.carga_horaria || course.carga_horaria <= 0) {
       throw new ConflictException(
         'O curso ainda não está pronto para matrícula.',
@@ -179,7 +189,7 @@ export class JornadaService {
     const course = await this.cursosService.findOne(courseId, actor);
     const lessons = await this.listCourseLessons(courseId);
 
-    if (actor.role !== UserRole.ALUNO) {
+    if (actor.role !== UserRole.ALUNO && actor.role !== UserRole.FUNCIONARIO) {
       return {
         curso: course,
         matricula: null,

@@ -16,7 +16,7 @@ import {
   Equals,
 } from 'class-validator';
 import { AulaTipo } from '../aula.entity';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from '../quiz-policy';
+import { QUIZ_PASS_PERCENTAGE } from '../quiz-policy';
 
 const youtubeHosts = [
   'youtube.com',
@@ -49,12 +49,12 @@ export class QuestionarioDto {
   })
   nota_minima!: number;
 
+  @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Equals(QUIZ_MAX_ATTEMPTS, {
-    message: `max_tentativas deve ser ${QUIZ_MAX_ATTEMPTS}`,
-  })
-  max_tentativas!: number;
+  @IsInt({ message: 'max_tentativas deve ser um número inteiro' })
+  @Min(1, { message: 'max_tentativas deve ser no mínimo 1' })
+  max_tentativas?: number | null;
+
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) pontos_base?: number;
   @IsArray()
   @ArrayMinSize(1)
