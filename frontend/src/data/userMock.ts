@@ -13,6 +13,8 @@ export interface User {
   profileType?: "cidadao" | "estagiario" | "funcionario";
   verificationStatus?: "nao_aplicavel" | "pendente";
   municipality?: string;
+  avatarColor?: string;
+  avatarIcon?: string;
 }
 
 export interface UserPermissions {
