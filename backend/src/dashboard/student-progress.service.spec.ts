@@ -33,4 +33,21 @@ describe('StudentProgressService', () => {
     expect(result.map((row) => row.name)).toEqual(['Caio', 'Bia', 'Ana']);
     expect(result.map((row) => row.position)).toEqual([1, 2, 3]);
   });
+
+  it('includes earned dates and leaves locked achievements without a date', async () => {
+    const first = new Date('2026-01-01T12:00:00Z');
+    const trail = new Date('2026-02-01T12:00:00Z');
+    query.mockResolvedValueOnce([{ id: 'a', name: 'Ana', completed: '2', trails: '1', certificates: '2' }]);
+    query.mockResolvedValueOnce([{ first, tenth: null, trail }]);
+    const result = await service.getAchievements('a');
+    expect(result.achievements.map((achievement) => achievement.acquiredAt)).toEqual([first, null, trail]);
+    expect(query.mock.calls[1][1]).toEqual(['a']);
+  });
+
+  it('keeps the date unknown when completion dates are unavailable', async () => {
+    query.mockResolvedValueOnce([{ id: 'a', name: 'Ana', completed: '10', trails: '1', certificates: '0' }]);
+    query.mockResolvedValueOnce([{ first: null, tenth: null, trail: null }]);
+    const result = await service.getAchievements('a');
+    expect(result.achievements.every((achievement) => achievement.status === 'conquistada' && achievement.acquiredAt === null)).toBe(true);
+  });
 });

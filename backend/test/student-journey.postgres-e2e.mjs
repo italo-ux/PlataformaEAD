@@ -778,6 +778,12 @@ try {
     }, 201);
     assert.equal(employeeEnrollment.matricula.conclusao, false);
     assert.equal((await expectJson(baseUrl, '/aluno/conquistas', { headers: employeeHeaders }, 200)).stats.total, 3);
+    await database.query('UPDATE matricula SET conclusao = TRUE, concluido_em = $1 WHERE id = $2', ['2026-01-15T12:00:00Z', employeeEnrollment.matricula.id]);
+    const earned = await expectJson(baseUrl, '/aluno/conquistas', { headers: employeeHeaders }, 200);
+    assert.equal(earned.achievements.find((achievement) => achievement.id === '1').acquiredAt, '2026-01-15T12:00:00.000Z');
+    await database.query('UPDATE matricula SET concluido_em = NULL WHERE id = $1', [employeeEnrollment.matricula.id]);
+    const historical = await expectJson(baseUrl, '/aluno/conquistas', { headers: employeeHeaders }, 200);
+    assert.equal(historical.achievements.find((achievement) => achievement.id === '1').acquiredAt, null);
     await expectJson(baseUrl, '/admin/ranking', { headers: employeeHeaders }, 403);
     await expectJson(baseUrl, '/cursos/' + quizCourse.id + '/aulas', { headers: employeeHeaders }, 403);
 
