@@ -11,7 +11,7 @@ import { Certificado } from '../certificados/certificado.entity';
 import { CertificateIssuanceService } from '../certificados/certificate-issuance.service';
 import { AulaTipo } from '../cursos/aula.entity';
 import { CursosService } from '../cursos/cursos.service';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
+import { QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
 import {
   Questionario,
   RespostaQuestionario,
@@ -68,8 +68,8 @@ export class QuestionarioService {
       });
     if (!attempt) return null;
 
-    const attemptsRemaining = Math.max(0, QUIZ_MAX_ATTEMPTS - attempt.numero);
-    const revealAnswerKey = !attempt.aprovado && attemptsRemaining === 0;
+    const attemptsRemaining = null;
+    const revealAnswerKey = false;
     const questionsById = new Map(
       quiz.perguntas.map((question) => [question.id, question]),
     );
@@ -153,9 +153,6 @@ export class QuestionarioService {
           id_questionario: quiz.id,
           id_matricula: enrollment.id,
         });
-      if (previousAttempts >= QUIZ_MAX_ATTEMPTS) {
-        throw new ConflictException('O limite de tentativas foi atingido.');
-      }
       if (input.respostas.length !== quiz.perguntas.length) {
         throw new BadRequestException(
           'Responda todas as perguntas antes de finalizar.',
@@ -239,8 +236,8 @@ export class QuestionarioService {
         await this.refreshEnrollment(manager, enrollment, progress);
       }
 
-      const attemptsRemaining = Math.max(0, QUIZ_MAX_ATTEMPTS - attempt.numero);
-      const revealAnswerKey = !approved && attemptsRemaining === 0;
+      const attemptsRemaining = null;
+      const revealAnswerKey = false;
 
       return {
         tentativa_id: attempt.id,
@@ -292,6 +289,7 @@ export class QuestionarioService {
         studentName: enrollment.usuario.name,
         courseName: enrollment.curso.nome,
         courseHours: enrollment.curso.carga_horaria ?? 0,
+            templateId: enrollment.curso.certificado_id,
         completedAt: enrollment.concluido_em!,
       });
     }

@@ -10,7 +10,9 @@ export interface Curso {
   categoria: string | null;
   nivel: string | null;
   id_instrutor: string;
-  status: "rascunho" | "publicado";
+  status: "rascunho" | "publicado" | "arquivado";
+  publico_alvo?: string | null;
+  certificado_id?: string | null;
   publicado_em?: string | null;
   conteudo_indisponivel?: boolean;
   validacao_pendente?: boolean;
@@ -24,6 +26,8 @@ export interface CursoInput {
   url_foto?: string;
   carga_horaria?: number;
   disponibilidade_dias?: number | null;
+  publico_alvo?: string;
+  certificado_id?: string | null;
   categoria?: string;
   nivel?: string;
 }
@@ -64,7 +68,7 @@ export interface PerguntaQuestionario {
 export interface Questionario {
   id?: string;
   nota_minima: number;
-  max_tentativas: number;
+  max_tentativas: number | null;
   pontos_base?: number;
   perguntas: PerguntaQuestionario[];
 }
@@ -111,6 +115,10 @@ const courseService = {
     request<void>(`/cursos/${id}`, { method: "DELETE" }),
   publishCourse: (id: string) =>
     request<Curso>(`/cursos/${id}/publicar`, { method: "POST" }),
+  archiveCourse: (id: string) =>
+    request<Curso>(`/cursos/${id}/arquivar`, { method: "PATCH" }),
+  unarchiveCourse: (id: string) =>
+    request<Curso>(`/cursos/${id}/reativar`, { method: "PATCH" }),
   listLessons: (courseId: string) =>
     request<Aula[]>(`/cursos/${courseId}/aulas`),
   createLesson: (courseId: string, aula: AulaInput) =>

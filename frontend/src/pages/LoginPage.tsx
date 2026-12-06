@@ -7,6 +7,7 @@ import type { User, UserRole } from "../data/userMock";
 function getPostLoginPath(role: UserRole) {
   if (role === "admin") return "/admin/estatisticas";
   if (role === "professor") return "/professor/cursos/novo";
+  if (role === "funcionario") return "/perfil";
   return "/home";
 }
 

@@ -426,6 +426,10 @@ try {
       200,
     );
     assert.equal(firstCompleted.aula.concluida, false);
+    await database.query('UPDATE aulas SET youtube_embeddable = FALSE WHERE id = $1', [orderedLessons[0].id]);
+    await expectJson(baseUrl, lessonRoute(orderedLessons[0].id) + '/video/concluir',
+      { method: 'POST', headers: authorization }, 404);
+    await database.query('UPDATE aulas SET youtube_embeddable = TRUE WHERE id = $1', [orderedLessons[0].id]);
     await expectJson(baseUrl, lessonRoute(orderedLessons[0].id) + '/video/concluir',
       { method: 'POST', headers: authorization }, 201);
     const afterFirst = await expectJson(
@@ -582,7 +586,7 @@ try {
       body: JSON.stringify({ nome: 'Questionário E2E', carga_horaria: 1 }),
     }, 201);
     const quizDefinition = {
-      nota_minima: 70, max_tentativas: 3, pontos_base: 0,
+      nota_minima: 70, max_tentativas: null, pontos_base: 0,
       perguntas: [
         { enunciado: 'Questão sete pontos', pontos: 7, alternativas: [
           { texto: 'Correta', correta: true }, { texto: 'Incorreta', correta: false },
@@ -660,12 +664,14 @@ try {
     assert(attempts.every((attempt) => !attempt.gabarito_disponivel && attempt.respostas.length === 0));
     const finalAttempt = await expectJson(baseUrl, quizRoute, quizPost(wrongAnswers), 201);
     assert.equal(finalAttempt.numero, 3);
-    assert.equal(finalAttempt.gabarito_disponivel, true);
-    assert.equal(finalAttempt.respostas.length, 2);
-    await expectJson(baseUrl, quizRoute, quizPost(wrongAnswers), 409);
+    assert.equal(finalAttempt.gabarito_disponivel, false);
+    assert.equal(finalAttempt.respostas.length, 0);
+    const fourthAttempt = await expectJson(baseUrl, quizRoute, quizPost(wrongAnswers), 201);
+    assert.equal(fourthAttempt.numero, 4);
+    assert.equal(fourthAttempt.tentativas_restantes, null);
     const persistedAttempt = await expectJson(baseUrl, quizRoute, { headers: authorization }, 200);
-    assert.equal(persistedAttempt.tentativa_id, finalAttempt.tentativa_id);
-    assert.equal(persistedAttempt.gabarito_disponivel, true);
+    assert.equal(persistedAttempt.tentativa_id, fourthAttempt.tentativa_id);
+    assert.equal(persistedAttempt.gabarito_disponivel, false);
 
     await database.query(
       `INSERT INTO users (name, email, password_hash, is_verified, role, cpf)
@@ -706,13 +712,10 @@ try {
     const template = await expectJson(baseUrl, '/admin/modelos-certificado', {
       method: 'POST', headers: adminJson, body: JSON.stringify(templateInput),
     }, 201);
-    await expectJson(baseUrl, '/admin/modelos-certificado/' + template.id + '/padrao', {
-      method: 'POST', headers: adminAuthorization,
-    }, 201);
     const snapshotCourse = await database.query(
-      `INSERT INTO cursos (id_instrutor, nome, carga_horaria, status, publicado_em, ambiente_teste)
-       VALUES ($1, 'Curso de snapshot', 1, 'publicado', NOW(), TRUE) RETURNING id`,
-      [professor.rows[0].id],
+      `INSERT INTO cursos (id_instrutor, nome, carga_horaria, status, publicado_em, ambiente_teste, certificado_id)
+       VALUES ($1, 'Curso de snapshot', 1, 'publicado', NOW(), TRUE, $2) RETURNING id`,
+      [professor.rows[0].id, template.id],
     );
     await database.query(
       `INSERT INTO aulas (id_curso, id_instrutor, titulo, url_video, ordem, duracao_minutos,
@@ -759,6 +762,34 @@ try {
     } finally {
       process.env.NODE_ENV = previousNodeEnv;
     }
+
+    await database.query(
+      `INSERT INTO users (name, email, password_hash, is_verified, role, cpf)
+       VALUES ('Funcionário E2E', 'funcionario-e2e@example.com', $1, TRUE, 'funcionario', '12345678905')`,
+      [passwordHash],
+    );
+    const employeeLogin = await expectJson(baseUrl, '/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'funcionario-e2e@example.com', password }),
+    }, 201);
+    const employeeHeaders = { Authorization: 'Bearer ' + employeeLogin.access_token, 'Content-Type': 'application/json' };
+    const employeeEnrollment = await expectJson(baseUrl, '/cursos/' + quizCourse.id + '/matricula', {
+      method: 'POST', headers: employeeHeaders,
+    }, 201);
+    assert.equal(employeeEnrollment.matricula.conclusao, false);
+    assert.equal((await expectJson(baseUrl, '/aluno/conquistas', { headers: employeeHeaders }, 200)).stats.total, 3);
+    await expectJson(baseUrl, '/admin/ranking', { headers: employeeHeaders }, 403);
+    await expectJson(baseUrl, '/cursos/' + quizCourse.id + '/aulas', { headers: employeeHeaders }, 403);
+
+    const configuredCourse = await expectJson(baseUrl, '/cursos', {
+      method: 'POST', headers: professorJson,
+      body: JSON.stringify({ nome: 'Curso para funcionários', carga_horaria: 1, publico_alvo: 'funcionarios', certificado_id: template.id }),
+    }, 201);
+    assert.equal(configuredCourse.publico_alvo, 'funcionarios');
+    assert.equal(configuredCourse.certificado_id, template.id);
+    await expectJson(baseUrl, '/cursos/' + course.rows[0].id + '/arquivar', { method: 'PATCH', headers: professorHeaders }, 200);
+    await expectJson(baseUrl, '/cursos/' + course.rows[0].id + '/jornada', { headers: authorization }, 200);
+    await expectJson(baseUrl, '/cursos/' + course.rows[0].id + '/reativar', { method: 'PATCH', headers: professorHeaders }, 200);
     console.log(
       'Projeto executado: jornada, questionários, matrículas, certificados, PDF e dashboard administrativo validados.',
     );

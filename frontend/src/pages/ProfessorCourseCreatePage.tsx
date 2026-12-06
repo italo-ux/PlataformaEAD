@@ -25,6 +25,7 @@ import { canCreateCourses } from "../data/userMock";
 import courseService, { type Curso, type CursoInput } from "../services/courseService";
 import { getAuthenticatedUser } from "../services/userService";
 import CourseLessonsEditor from "../components/CourseLessonsEditor";
+import certificateService, { type CertificateTemplate } from "../services/certificateService";
 
 interface CourseFormState {
   nome: string;
@@ -33,6 +34,8 @@ interface CourseFormState {
   carga_horaria: string;
   disponibilidade_dias: string;
   categoria: string;
+  publico_alvo: string;
+  certificado_id: string;
 }
 
 const initialForm: CourseFormState = {
@@ -42,6 +45,8 @@ const initialForm: CourseFormState = {
   carga_horaria: "",
   disponibilidade_dias: "",
   categoria: "",
+  publico_alvo: "geral",
+  certificado_id: "",
 };
 
 const fieldClass =
@@ -62,12 +67,17 @@ export default function ProfessorCourseCreatePage() {
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState("");
-  const [courseStatus, setCourseStatus] = useState<"rascunho" | "publicado">(
+  const [courseStatus, setCourseStatus] = useState<"rascunho" | "publicado" | "arquivado">(
     "rascunho",
   );
   const [publishing, setPublishing] = useState(false);
   const [unavailableVideos, setUnavailableVideos] = useState<Array<{ id: string; titulo: string }>>([]);
   const [validationPending, setValidationPending] = useState(false);
+  const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
+
+  useEffect(() => {
+    void certificateService.listTemplates().then((items) => setTemplates(Array.isArray(items) ? items : [])).catch(() => setTemplates([]));
+  }, []);
 
   useEffect(() => {
     if (searchParams.get("created") === "1") {
@@ -92,6 +102,8 @@ export default function ProfessorCourseCreatePage() {
           carga_horaria: course.carga_horaria?.toString() ?? "",
           disponibilidade_dias: course.disponibilidade_dias?.toString() ?? "",
           categoria: course.categoria ?? "",
+          publico_alvo: course.publico_alvo ?? "geral",
+          certificado_id: course.certificado_id ?? "",
         });
         setCourseStatus(course.status);
         setUnavailableVideos(course.videos_indisponiveis ?? []);
@@ -176,6 +188,8 @@ export default function ProfessorCourseCreatePage() {
     const payload: CursoInput = {
       nome: form.nome.trim(),
       disponibilidade_dias: form.disponibilidade_dias ? Number(form.disponibilidade_dias) : null,
+      publico_alvo: form.publico_alvo,
+      certificado_id: form.certificado_id || null,
     };
     if (form.descricao.trim()) payload.descricao = form.descricao.trim();
     if (form.url_foto.trim()) payload.url_foto = form.url_foto.trim();
@@ -380,6 +394,20 @@ export default function ProfessorCourseCreatePage() {
                 Disponibilidade na plataforma (dias)
                 <input name="disponibilidade_dias" type="number" min="1" max="36500" step="1" value={form.disponibilidade_dias} onChange={handleChange} className={`${fieldClass} mt-2`} />
                 <span className="mt-2 block font-normal text-slate-600">Contados a partir da publicação. Deixe em branco para manter o curso disponível sem prazo.</span>
+              </label>
+              <label className="text-sm font-bold text-[#25304a]">
+                Público do curso
+                <select value={form.publico_alvo} onChange={(event) => setForm((current) => ({ ...current, publico_alvo: event.target.value }))} className={`${fieldClass} mt-2`}>
+                  <option value="geral">Público geral</option>
+                  <option value="funcionarios">Exclusivo para funcionários</option>
+                </select>
+              </label>
+              <label className="text-sm font-bold text-[#25304a]">
+                Modelo de certificado
+                <select value={form.certificado_id} onChange={(event) => setForm((current) => ({ ...current, certificado_id: event.target.value }))} className={`${fieldClass} mt-2`}>
+                  <option value="">Modelo padrão</option>
+                  {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+                </select>
               </label>
               <div className="sm:col-span-2">
                 <div className="flex items-center gap-2">

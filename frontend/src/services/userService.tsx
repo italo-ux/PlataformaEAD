@@ -268,7 +268,8 @@ export function getAuthenticatedUser(): User | null {
       typeof parsedUser.email !== "string" ||
       (parsedUser.role !== "aluno" &&
         parsedUser.role !== "professor" &&
-        parsedUser.role !== "admin")
+        parsedUser.role !== "admin" &&
+        parsedUser.role !== "funcionario")
     ) {
       throw new Error("Sessao invalida");
     }

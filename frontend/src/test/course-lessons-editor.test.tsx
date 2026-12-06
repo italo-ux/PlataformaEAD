@@ -392,6 +392,8 @@ describe("ProfessorCourseCreatePage", () => {
       expect(courseService.createCourse).toHaveBeenCalledWith({
         nome: course.nome,
         disponibilidade_dias: null,
+        publico_alvo: "geral",
+        certificado_id: null,
         categoria: "Educação",
       }),
     );

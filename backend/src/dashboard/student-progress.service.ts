@@ -15,7 +15,7 @@ export class StudentProgressService {
         (SELECT COUNT(*) FROM trilhas t WHERE EXISTS (SELECT 1 FROM trilha_curso tc WHERE tc.id_trilha = t.id)
           AND NOT EXISTS (SELECT 1 FROM trilha_curso tc WHERE tc.id_trilha = t.id
             AND NOT EXISTS (SELECT 1 FROM matricula m WHERE m.id_usuario = u.id AND m.id_curso = tc.id_curso AND m.conclusao))) AS trails
-      FROM users u WHERE u.role = 'aluno' AND ($1::uuid IS NULL OR u.id = $1::uuid)
+      FROM users u WHERE u.role IN ('aluno', 'funcionario') AND ($1::uuid IS NULL OR u.id = $1::uuid)
     `, [userId ?? null]);
     return rows.map((r) => ({ ...r, completed: Number(r.completed), trails: Number(r.trails), certificates: Number(r.certificates) }));
   }

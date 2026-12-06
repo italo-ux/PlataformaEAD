@@ -23,6 +23,9 @@ export class Aula {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @Column({ type: 'uuid', name: 'id_curso' })
+  id_curso!: string;
+
   @ManyToOne(() => Curso, (curso) => curso.aulas, {
     nullable: false,
     onDelete: 'CASCADE',

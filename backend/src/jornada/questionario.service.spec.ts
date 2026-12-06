@@ -56,7 +56,7 @@ describe('QuestionarioService', () => {
       findOne: jest.fn().mockResolvedValue({
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         nota_minima: 70,
-        max_tentativas: 3,
+        max_tentativas: null,
         pontos_base: 0,
         perguntas: [questionOne, questionTwo],
       }),
@@ -152,7 +152,7 @@ describe('QuestionarioService', () => {
     expect(result).toMatchObject({
       percentual: 70,
       aprovado: true,
-      tentativas_restantes: 2,
+      tentativas_restantes: null,
       gabarito_disponivel: false,
     });
     expect(
@@ -197,7 +197,7 @@ describe('QuestionarioService', () => {
 
     expect(result).toMatchObject({
       aprovado: false,
-      tentativas_restantes: 2,
+      tentativas_restantes: null,
       gabarito_disponivel: false,
     });
     expect(
@@ -208,8 +208,8 @@ describe('QuestionarioService', () => {
     expect(result.respostas).toEqual([]);
   });
 
-  it('libera o gabarito somente após a terceira reprovação', async () => {
-    const context = setup(2);
+  it('permite nova tentativa após três reprovações e mantém o gabarito oculto', async () => {
+    const context = setup(3);
     const result = await context.service.submit(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       context.lessonProgress.id_aula,
@@ -218,17 +218,15 @@ describe('QuestionarioService', () => {
     );
 
     expect(result).toMatchObject({
-      numero: 3,
+      numero: 4,
       aprovado: false,
-      tentativas_restantes: 0,
-      gabarito_disponivel: true,
+      tentativas_restantes: null,
+      gabarito_disponivel: false,
     });
-    expect(
-      result.respostas.every((answer) => answer.alternativa_correta_id),
-    ).toBe(true);
+    expect(result.respostas).toEqual([]);
   });
 
-  it('recupera o último resultado e o gabarito após três reprovações', async () => {
+  it('recupera o último resultado sem liberar o gabarito após três reprovações', async () => {
     const context = setup(3);
     context.attemptRepository.findOne.mockResolvedValue({
       id: 'attempt-id',
@@ -255,9 +253,9 @@ describe('QuestionarioService', () => {
 
     expect(result).toMatchObject({
       numero: 3,
-      tentativas_restantes: 0,
-      gabarito_disponivel: true,
-      respostas: [{ alternativa_correta_id: questionOne.alternativas[0].id }],
+      tentativas_restantes: null,
+      gabarito_disponivel: false,
+      respostas: [],
     });
     expect(context.enrollmentRepository.findOne).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -286,7 +284,7 @@ describe('QuestionarioService', () => {
     );
 
     expect(result).toMatchObject({
-      tentativas_restantes: 2,
+      tentativas_restantes: null,
       gabarito_disponivel: false,
       respostas: [],
     });

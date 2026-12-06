@@ -30,14 +30,17 @@ import PdfLesson from "../components/PdfLesson";
 
 export default function CourseView() {
   const navigate = useNavigate();
-  const { courseId } = useParams();
+  const { courseId, lessonId } = useParams();
   const { user } = useAuth();
   const [journey, setJourney] = useState<CourseJourney | null>(null);
   const [currentLessonId, setCurrentLessonId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [completingVideo, setCompletingVideo] = useState(false);
+  const [unavailableVideoId, setUnavailableVideoId] = useState<string | null>(null);
+  const [availableVideoId, setAvailableVideoId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [changingArchive, setChangingArchive] = useState(false);
   const [error, setError] = useState("");
   const playerSectionRef = useRef<HTMLElement>(null);
 
@@ -48,7 +51,8 @@ export default function CourseView() {
       const result = await journeyService.getJourney(courseId);
       setJourney(result);
       setCurrentLessonId(
-        result.matricula?.ultima_aula_id ??
+        result.aulas.find((lesson) => lesson.id === lessonId && lesson.status !== "bloqueada")?.id ??
+          result.matricula?.ultima_aula_id ??
           result.aulas.find((lesson) => lesson.status !== "bloqueada")?.id ??
           result.aulas[0]?.id ??
           null,
@@ -62,7 +66,7 @@ export default function CourseView() {
     } finally {
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, lessonId]);
 
   useEffect(() => {
     void loadJourney();
@@ -193,13 +197,14 @@ export default function CourseView() {
   };
 
   const handleVideoError = (lesson: JourneyLesson, message: string) => {
+    setUnavailableVideoId(lesson.id);
     setError(message);
     if (!courseId) return;
     void journeyService
       .validateVideo(courseId, lesson.id)
       .then((validation) => {
         if (validation.disponivel) return;
-        if (user?.role === "aluno") {
+        if ((user?.role === "aluno" || user?.role === "funcionario")) {
           navigate("/courses", { replace: true });
           return;
         }
@@ -305,7 +310,7 @@ export default function CourseView() {
                     </p>
 
                     <div className="mt-7 flex flex-wrap gap-2">
-                      {user?.role === "aluno" && !journey.matricula && (
+                      {(user?.role === "aluno" || user?.role === "funcionario") && !journey.matricula && (
                         <button
                           type="button"
                           onClick={startCourse}
@@ -337,6 +342,17 @@ export default function CourseView() {
                             >
                               {deleting ? "Excluindo..." : "Excluir"}
                             </button>
+                          )}
+                          {(course.status === "publicado" || course.status === "arquivado") && (
+                            <button type="button" disabled={changingArchive} className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 px-5 py-3 font-bold text-slate-700 disabled:opacity-60" onClick={() => void (async () => {
+                              setChangingArchive(true); setError("");
+                              try {
+                                if (course.status === "arquivado") await courseService.unarchiveCourse(course.id);
+                                else await courseService.archiveCourse(course.id);
+                                await loadJourney();
+                              } catch (reason) { setError(reason instanceof Error ? reason.message : "Não foi possível atualizar o curso."); }
+                              finally { setChangingArchive(false); }
+                            })()}>{course.status === "arquivado" ? "Reativar curso" : "Arquivar curso"}</button>
                           )}
                         </>
                       )}
@@ -449,7 +465,7 @@ export default function CourseView() {
                       <div className="flex aspect-video items-center justify-center px-8 text-center text-white">
                         Este curso ainda não possui aulas.
                       </div>
-                    ) : !journey.matricula && user?.role === "aluno" ? (
+                    ) : !journey.matricula && (user?.role === "aluno" || user?.role === "funcionario") ? (
                       <div className="flex aspect-video items-center justify-center px-8 text-center text-white">
                         <div>
                           <LockKeyhole
@@ -472,9 +488,9 @@ export default function CourseView() {
                       <QuizLesson
                         courseId={course.id}
                         lesson={currentLesson}
-                        isStudent={user?.role === "aluno" && journey.modo === "aluno"}
+                        isStudent={(user?.role === "aluno" || user?.role === "funcionario") && journey.modo === "aluno"}
                         canSubmit={
-                          user?.role === "aluno" &&
+                          (user?.role === "aluno" || user?.role === "funcionario") &&
                           journey.modo === "aluno" &&
                           currentLesson.status !== "concluida"
                         }
@@ -487,7 +503,7 @@ export default function CourseView() {
                         lessonId={currentLesson.id}
                         filename={currentLesson.pdf_nome_arquivo ?? "aula.pdf"}
                         canComplete={
-                          user?.role === "aluno" &&
+                          (user?.role === "aluno" || user?.role === "funcionario") &&
                           journey.modo === "aluno" &&
                           currentLesson.status !== "concluida"
                         }
@@ -540,6 +556,7 @@ export default function CourseView() {
                         onError={(message) =>
                           handleVideoError(currentLesson, message)
                         }
+                        onAvailable={() => setAvailableVideoId(currentLesson.id)}
                       />
                     ) : (
                       <div className="flex aspect-video items-center justify-center px-8 text-center text-white">
@@ -550,7 +567,7 @@ export default function CourseView() {
 
                   {(currentLesson?.tipo === "video" || currentLesson?.tipo === "link" || currentLesson?.tipo === "imagem") &&
                     currentLesson.status !== "concluida" &&
-                    user?.role === "aluno" &&
+                    (user?.role === "aluno" || user?.role === "funcionario") &&
                     journey.modo === "aluno" &&
                     journey.matricula && (
                       <div className="flex justify-end border-b border-slate-100 px-5 py-4 sm:px-6">
@@ -572,7 +589,7 @@ export default function CourseView() {
                               } finally { setCompletingVideo(false); }
                             })();
                           }}
-                          disabled={completingVideo}
+                          disabled={completingVideo || (currentLesson.tipo === "video" && (unavailableVideoId === currentLesson.id || availableVideoId !== currentLesson.id))}
                           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
                         >
                           {completingVideo ? "Salvando..." : "Próximo"}

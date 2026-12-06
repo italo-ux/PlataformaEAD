@@ -79,7 +79,6 @@ export default function QuizLesson({
   return <div className="space-y-5 bg-slate-50 p-5 sm:p-7">
     <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
       <strong>Critério de aprovação:</strong> {quiz.nota_minima}%
-      {quiz.max_tentativas ? ` · Até ${quiz.max_tentativas} tentativas` : " · Tentativas ilimitadas"}
     </div>
     {quiz.perguntas.map((question, questionIndex) => {
       const graded = result?.respostas.find((item) => item.pergunta_id === question.id);
@@ -103,9 +102,9 @@ export default function QuizLesson({
     {result && <div className={`rounded-2xl border p-5 ${result.aprovado ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
       <div className="flex items-center gap-2 font-black"><CheckCircle2 size={20}/>{result.aprovado ? "Aprovado" : "Tente novamente"}</div>
       <p className="mt-2 text-sm">{result.acertos} de {result.total_perguntas} respostas corretas · {result.percentual}% · {result.pontos_obtidos} pontos</p>
-      {!result.aprovado && result.tentativas_restantes > 0 && <p className="mt-2 text-sm font-bold">Você ainda possui {result.tentativas_restantes} {result.tentativas_restantes === 1 ? "tentativa" : "tentativas"}. O gabarito permanece oculto.</p>}
-      {!result.aprovado && result.gabarito_disponivel && <p className="mt-2 text-sm font-bold">As 3 tentativas foram utilizadas. O gabarito foi liberado.</p>}
+      {!result.aprovado && !result.gabarito_disponivel && <p className="mt-2 text-sm">O gabarito permanece oculto. Você pode tentar novamente.</p>}
+      {!result.aprovado && result.gabarito_disponivel && <p className="mt-2 text-sm font-bold">As tentativas foram utilizadas. O gabarito foi liberado.</p>}
     </div>}
-    {canSubmit && (!result || (!result.aprovado && result.tentativas_restantes > 0)) && <button type="button" onClick={result ? () => { setResult(null); setAnswers({}); } : () => void submit()} disabled={sending || loadingStatus || Boolean(statusError)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{result ? <RotateCcw size={18}/> : <Send size={18}/>} {result ? "Nova tentativa" : sending ? "Enviando..." : "Finalizar questionário"}</button>}
+    {canSubmit && (!result || (!result.aprovado && (result.tentativas_restantes === null || result.tentativas_restantes > 0))) && <button type="button" onClick={result ? () => { setResult(null); setAnswers({}); } : () => void submit()} disabled={sending || loadingStatus || Boolean(statusError)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{result ? <RotateCcw size={18}/> : <Send size={18}/>} {result ? "Nova tentativa" : sending ? "Enviando..." : "Finalizar questionário"}</button>}
   </div>;
 }

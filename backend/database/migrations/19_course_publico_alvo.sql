@@ -1,0 +1,1 @@
+ALTER TABLE cursos ADD COLUMN publico_alvo VARCHAR(50) DEFAULT 'geral';

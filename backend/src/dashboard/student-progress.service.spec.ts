@@ -12,7 +12,7 @@ describe('StudentProgressService', () => {
 
   it('restricts ranking to administrators and achievements to students', () => {
     expect(Reflect.getMetadata(ROLES_KEY, StudentProgressController.prototype.ranking)).toEqual([UserRole.ADMIN]);
-    expect(Reflect.getMetadata(ROLES_KEY, StudentProgressController.prototype.achievements)).toEqual([UserRole.ALUNO]);
+    expect(Reflect.getMetadata(ROLES_KEY, StudentProgressController.prototype.achievements)).toEqual([UserRole.ALUNO, UserRole.FUNCIONARIO]);
   });
 
   it('derives achievement statuses and filters from completed courses and trails', async () => {

@@ -13,7 +13,7 @@ export class StudentProgressController {
   constructor(private readonly progress: StudentProgressService) {}
 
   @Get('aluno/conquistas')
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   achievements(@Req() req: Request & { user: AuthenticatedUser }, @Query('filter') filter?: string) {
     return this.progress.getAchievements(req.user.userId, filter);
   }

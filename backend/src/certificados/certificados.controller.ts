@@ -27,14 +27,14 @@ export class CertificadosController {
 
   @Get('usuarios/me/certificados')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   list(@Req() request: Request & { user: AuthenticatedUser }) {
     return this.certificadosService.listByUser(request.user.userId);
   }
 
   @Get('certificados/:id/pdf')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ALUNO)
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
   async download(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() request: Request & { user: AuthenticatedUser },

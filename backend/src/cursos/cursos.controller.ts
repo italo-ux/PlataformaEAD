@@ -24,7 +24,7 @@ import { UpdateCursoDto } from './dto/update-curso.dto';
 
 @Controller('cursos')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+@Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN, UserRole.FUNCIONARIO)
 export class CursosController {
   constructor(private readonly cursosService: CursosService) {}
 
@@ -77,5 +77,17 @@ export class CursosController {
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
     await this.cursosService.remove(id, request.user);
+  }
+
+  @Patch(':id/arquivar')
+  @Roles(UserRole.PROFESSOR, UserRole.ADMIN)
+  archive(@Param('id') id: string, @Req() req: { user: AuthenticatedUser }) {
+    return this.cursosService.archive(id, req.user);
+  }
+
+  @Patch(':id/reativar')
+  @Roles(UserRole.PROFESSOR, UserRole.ADMIN)
+  unarchive(@Param('id') id: string, @Req() req: { user: AuthenticatedUser }) {
+    return this.cursosService.unarchive(id, req.user);
   }
 }

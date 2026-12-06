@@ -35,11 +35,11 @@ export default function UserHome() {
   const [trailError, setTrailError] = useState("");
   const [startedCourses, setStartedCourses] = useState<EnrollmentSummary[]>([]);
   const [loadingStartedCourses, setLoadingStartedCourses] = useState(
-    user?.role === "aluno",
+    (user?.role === "aluno" || user?.role === "funcionario"),
   );
 
   useEffect(() => {
-    if (user?.role !== "aluno") {
+    if ((user?.role !== "aluno" && user?.role !== "funcionario")) {
       return;
     }
 

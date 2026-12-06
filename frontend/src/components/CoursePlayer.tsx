@@ -1,30 +1,95 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Play } from "lucide-react";
+import courseService, { type Aula, type Curso } from "../services/courseService";
 
 interface CoursePlayerProps {
-  title: string;
-  currentLesson: string;
-  lessonContent: string;
-  lessonDuration: string;
+  title?: string;
+  currentLesson?: string;
+  lessonContent?: string;
+  lessonDuration?: string;
   lessonVideoName?: string;
   lessonVideoUrl?: string;
-  image: string;
+  image?: string;
   onBack?: () => void;
 }
 
 export default function CoursePlayer({
-  title,
-  currentLesson,
-  lessonContent,
-  lessonDuration,
-  lessonVideoName,
-  lessonVideoUrl,
-  image,
+  title: propTitle,
+  currentLesson: propCurrentLesson,
+  lessonContent: propLessonContent,
+  lessonDuration: propLessonDuration,
+  lessonVideoName: propLessonVideoName,
+  lessonVideoUrl: propLessonVideoUrl,
+  image: propImage,
   onBack,
 }: CoursePlayerProps) {
+  const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>();
+  const navigate = useNavigate();
+
+  const [course, setCourse] = useState<Curso | null>(null);
+  const [lesson, setLesson] = useState<Aula | null>(null);
+  const [loading, setLoading] = useState(Boolean(courseId && lessonId && !propCurrentLesson));
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!courseId || !lessonId || propCurrentLesson) return;
+    let cancelled = false;
+
+    Promise.all([
+      courseService.getCourse(courseId),
+      courseService.listLessons(courseId),
+    ])
+      .then(([courseData, lessonsData]) => {
+        if (cancelled) return;
+        setCourse(courseData);
+        const current = lessonsData.find((l) => l.id === lessonId);
+        if (!current) throw new Error("Aula não encontrada.");
+        setLesson(current);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Erro ao carregar a aula.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, lessonId, propCurrentLesson]);
+
+  const handleBack = onBack || (() => {
+    if (courseId) navigate(`/courses/${courseId}`);
+    else navigate(-1);
+  });
+
+  if (loading) {
+    return <div className="p-8 text-center text-slate-600">Carregando aula...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-8">
+        <div className="rounded-xl bg-red-100 p-4 font-semibold text-red-700">{error}</div>
+      </div>
+    );
+  }
+
+  const title = propTitle || course?.nome || "";
+  const currentLesson = propCurrentLesson || lesson?.titulo || "";
+  const lessonContent = propLessonContent || lesson?.descricao || "";
+  const lessonDuration = propLessonDuration || (lesson?.duracao_segundos ? `${Math.ceil(lesson.duracao_segundos / 60)} min` : "");
+  const lessonVideoUrl = propLessonVideoUrl || lesson?.url_video || undefined;
+  const lessonVideoName = propLessonVideoName || lesson?.titulo;
+  const image = propImage || course?.url_foto || "";
+
   return (
     <div className="flex flex-col gap-4">
       <button
-        onClick={onBack}
+        onClick={handleBack}
         className="flex w-fit items-center gap-2 text-xs font-medium text-gray-700 transition hover:text-blue-600"
       >
         <ArrowLeft size={14} />
@@ -85,7 +150,7 @@ export default function CoursePlayer({
           className="absolute right-5 top-5 hidden max-w-xs rounded-md bg-white/95 px-4 py-2 backdrop-blur sm:block"
         >
           <p className="text-xs font-black text-gray-900">{title}</p>
-          </div>
+        </div>
       </div>
 
       <div className="rounded-md border border-gray-200 bg-white p-4 shadow-sm">

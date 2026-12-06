@@ -155,12 +155,13 @@ export class CertificateTemplatesService {
     });
   }
 
-  async getDefaultSnapshot(manager: EntityManager) {
+  async getDefaultSnapshot(manager: EntityManager, templateId?: string | null) {
     const template = await manager.getRepository(CertificateTemplate).findOne({
-      where: { is_default: true },
+      where: templateId ? { id: templateId } : { is_default: true },
       relations: { assets: true },
     });
     if (!template) {
+      if (templateId) throw new NotFoundException('Modelo de certificado não encontrado.');
       return { snapshot: { ...LEGACY_CERTIFICATE_TEMPLATE }, assets: [] };
     }
     const snapshot: CertificateTemplateSnapshot = {

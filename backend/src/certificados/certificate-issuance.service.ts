@@ -11,6 +11,7 @@ export interface CertificateIssueInput {
   courseName: string;
   courseHours: number;
   completedAt: Date;
+  templateId?: string | null;
 }
 
 @Injectable()
@@ -21,7 +22,9 @@ export class CertificateIssuanceService {
 
   async issue(manager: EntityManager, input: CertificateIssueInput) {
     const { snapshot, assets } =
-      await this.certificateTemplates.getDefaultSnapshot(manager);
+      await (input.templateId
+        ? this.certificateTemplates.getDefaultSnapshot(manager, input.templateId)
+        : this.certificateTemplates.getDefaultSnapshot(manager));
     const certificate = await manager.save(
       manager.create(Certificado, {
         id_matricula: input.enrollmentId,

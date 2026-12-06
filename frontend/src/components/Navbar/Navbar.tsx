@@ -64,7 +64,7 @@ function AuthenticatedNavigation({
   useEffect(() => {
     let cancelled = false;
     const refreshSummary = async () => {
-      if (user.role === "aluno") {
+      if ((user.role === "aluno" || user.role === "funcionario")) {
         const results = await Promise.allSettled([
           journeyService.listEnrollments(),
           certificateService.list(),
@@ -133,9 +133,11 @@ function AuthenticatedNavigation({
   };
 
   const roleLabel =
-    user.role === "aluno"
-      ? "Aluno"
-      : user.role === "professor"
+    user.role === "funcionario"
+      ? "Funcionário"
+      : user.role === "aluno"
+        ? "Aluno"
+        : user.role === "professor"
         ? "Professor"
         : "Administrador";
 
@@ -295,7 +297,7 @@ function AuthenticatedNavigation({
                   <span className={labelClass}>Certificados</span>
                 </NavLink>
               )}
-              {user.role === "aluno" && (
+              {(user.role === "aluno" || user.role === "funcionario") && (
                 <>
                   <Link
                     to="/dashboard?aba=certificados"
@@ -375,7 +377,7 @@ function AuthenticatedNavigation({
                   </Link>
                 </div>
               )}
-              {user.role === "aluno" && (
+              {(user.role === "aluno" || user.role === "funcionario") && (
                 <NavLink
                   to="/dashboard"
                   onClick={closeMobile}
@@ -410,7 +412,7 @@ function AuthenticatedNavigation({
           <div
             className={`mx-3 mb-5 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
           >
-            {user.role === "aluno" ? (
+            {(user.role === "aluno" || user.role === "funcionario") ? (
               <>
                 <p className="text-xs font-semibold text-blue-300">
                   Sua próxima aula

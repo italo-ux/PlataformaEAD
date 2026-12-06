@@ -22,52 +22,54 @@ import CertificateTemplatesPage from "./pages/CertificateTemplatesPage";
 function App() {
   return (
     <AuthProvider>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LoginPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/quem-somos" element={<AboutPage />} />
-        <Route
-          path="/certificados/validar/:codigo"
-          element={<CertificateValidationPage />}
-        />
-        <Route
-          element={
-            <ProtectedRoute allowedRoles={["aluno", "professor", "admin"]} />
-          }
-        >
-          <Route path="/home" element={<UserHome />} />
-          <Route path="/dashboard" element={<DashboardAluno />} />
-          <Route path="/perfil" element={<ProfilePage />} />
-          <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/courses/:courseId" element={<CourseView />} />
-          <Route path="/trilhas/:trailId" element={<TrailPage />} />
-          <Route path="/course" element={<Navigate to="/courses" replace />} />
-          <Route path="/course/:courseId" element={<CourseView />} />
-          <Route path="/feedback" element={<FeedbackPage />} />
-        </Route>
-        <Route
-          element={<ProtectedRoute allowedRoles={["professor", "admin"]} />}
-        >
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LoginPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/quem-somos" element={<AboutPage />} />
           <Route
-            path="/professor/cursos/novo"
-            element={<ProfessorCourseCreatePage />}
+            path="/certificados/validar/:codigo"
+            element={<CertificateValidationPage />}
           />
           <Route
-            path="/courses/:courseId/editar"
-            element={<ProfessorCourseCreatePage />}
-          />
-        </Route>
-        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-          <Route path="/admin/estatisticas" element={<AdminDashboard />} />
-          <Route path="/certificados" element={<CertificateTemplatesPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+            element={
+              <ProtectedRoute allowedRoles={["aluno", "professor", "admin", "funcionario"]} />
+            }
+          >
+            <Route path="/home" element={<UserHome />} />
+            <Route path="/dashboard" element={<DashboardAluno />} />
+            <Route path="/perfil" element={<ProfilePage />} />
+            <Route path="/courses" element={<CoursesPage />} />
+            <Route path="/courses/:courseId" element={<CourseView />} />
+            {/* Rota adicionada para permitir abrir aulas e questionários */}
+           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseView />} />
+            <Route path="/trilhas/:trailId" element={<TrailPage />} />
+            <Route path="/course" element={<Navigate to="/courses" replace />} />
+            <Route path="/course/:courseId" element={<CourseView />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
+          </Route>
+          <Route
+            element={<ProtectedRoute allowedRoles={["professor", "admin"]} />}
+          >
+            <Route
+              path="/professor/cursos/novo"
+              element={<ProfessorCourseCreatePage />}
+            />
+            <Route
+              path="/courses/:courseId/editar"
+              element={<ProfessorCourseCreatePage />}
+            />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin/estatisticas" element={<AdminDashboard />} />
+            <Route path="/certificados" element={<CertificateTemplatesPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     </AuthProvider>
   );
 }

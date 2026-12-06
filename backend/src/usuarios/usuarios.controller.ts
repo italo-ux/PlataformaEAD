@@ -26,13 +26,23 @@ export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) {}
 
   @Get('me')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   findMe(@Req() request: Request & { user: AuthenticatedUser }) {
     return this.usuariosService.findMe(request.user.userId);
   }
 
   @Patch('me')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   updateMe(
     @Req() request: Request & { user: AuthenticatedUser },
     @Body() body: UpdateProfileDto,
@@ -41,7 +51,12 @@ export class UsuariosController {
   }
 
   @Patch('me/password')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   changeMyPassword(
     @Req() request: Request & { user: AuthenticatedUser },
     @Body() body: ChangePasswordDto,

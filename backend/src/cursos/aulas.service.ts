@@ -20,7 +20,7 @@ import { CreateAulaDto } from './dto/create-aula.dto';
 import { UpdateAulaDto } from './dto/update-aula.dto';
 import { Matricula } from '../jornada/matricula.entity';
 import { extractYoutubeVideoId } from './youtube-video.util';
-import { QUIZ_MAX_ATTEMPTS, QUIZ_PASS_PERCENTAGE } from './quiz-policy';
+import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
 import { Curso, CursoStatus } from './curso.entity';
 import { YoutubeVideoValidationService } from './youtube-video-validation.service';
 import { AulaPdf } from './aula-pdf.entity';
@@ -161,7 +161,7 @@ export class AulasService {
   }
 
   async getPdf(cursoId: string, aulaId: string, actor: AuthenticatedUser) {
-    if (actor.role === UserRole.ALUNO) {
+    if (actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO) {
       await this.cursosService.findOne(cursoId, actor);
       const enrollment = await this.matriculasRepository.findOne({
         where: { id_usuario: actor.userId, id_curso: cursoId },
@@ -371,9 +371,7 @@ export class AulasService {
 
   private ensureCourseIsDraft(course: Curso) {
     if (course.status !== CursoStatus.RASCUNHO) {
-      throw new ConflictException(
-        'Cursos publicados não podem ser editados. Se um vídeo estiver indisponível, altere somente a URL pelo modo de reparo.',
-      );
+      throw new ConflictException('Cursos publicados não podem ser editados. Se um vídeo estiver indisponível, altere somente a URL pelo modo de reparo.');
     }
   }
 
@@ -473,7 +471,7 @@ export class AulasService {
       manager.create(Questionario, {
         id_aula: aula.id,
         nota_minima: QUIZ_PASS_PERCENTAGE,
-        max_tentativas: QUIZ_MAX_ATTEMPTS,
+        max_tentativas: null,
         pontos_base: input.pontos_base ?? 0,
       }),
     );

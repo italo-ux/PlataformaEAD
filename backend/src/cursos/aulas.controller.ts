@@ -51,7 +51,12 @@ export class AulasController {
   }
 
   @Get(':aulaId/pdf')
-  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+    UserRole.FUNCIONARIO,
+  )
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   async getPdf(
@@ -68,6 +73,7 @@ export class AulasController {
   }
 
   @Patch('ordem')
+  @Roles(UserRole.PROFESSOR, UserRole.ADMIN)
   reorder(
     @Param('cursoId', new ParseUUIDPipe()) cursoId: string,
     @Req() request: Request & { user: AuthenticatedUser },

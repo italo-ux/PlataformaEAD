@@ -4,6 +4,8 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  IsIn,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -11,6 +13,8 @@ import {
 import { Transform, Type } from 'class-transformer';
 
 export class UpdateCursoDto {
+  @IsOptional() @IsUUID() certificado_id?: string | null;
+  @IsOptional() @IsIn(['geral', 'funcionarios']) publico_alvo?: string;
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,

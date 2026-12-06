@@ -52,7 +52,7 @@ export default function DashboardAluno() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user?.role !== "aluno") return;
+    if ((user?.role !== "aluno" && user?.role !== "funcionario")) return;
     let cancelled = false;
     Promise.all([journeyService.listEnrollments(), certificateService.list()])
       .then(([enrollmentData, certificateData]) => {
@@ -98,7 +98,7 @@ export default function DashboardAluno() {
   }, [enrollments]);
 
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "aluno") return <Navigate to="/home" replace />;
+  if ((user.role !== "aluno" && user.role !== "funcionario")) return <Navigate to="/home" replace />;
 
   const quickStats = [
     {
