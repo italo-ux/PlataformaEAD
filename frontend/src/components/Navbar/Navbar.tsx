@@ -19,7 +19,13 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import logo from "../../assets/navbar/logo.png";
 import sidebarLogo from "../../assets/navbar/logo-sidebar.png";
 import type { User } from "../../data/userMock";
-import { clearAuthenticatedUser } from "../../services/userService";
+import {
+  clearAuthenticatedUser,
+  getAvatarGradient,
+  renderAvatarIcon,
+  type AvatarIconId,
+  type AvatarColorId,
+} from "../../services/userService";
 
 import courseService from "../../services/courseService";
 import journeyService, {
@@ -450,8 +456,8 @@ function AuthenticatedNavigation({ user }: { user: User }) {
           <div
             className={`mb-2 flex items-center gap-3 rounded-xl px-3 py-2 ${collapsed ? "lg:hidden" : ""}`}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-xs font-bold text-blue-200">
-              {getInitials(user.name)}
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-md ${getAvatarGradient((user.avatarColor as AvatarColorId) || "blue")}`}>
+              {renderAvatarIcon((user.avatarIcon as AvatarIconId) || "initials", getInitials(user.name))}
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{user.name}</p>
@@ -496,8 +502,8 @@ function AuthenticatedNavigation({ user }: { user: User }) {
             to="/perfil"
             className="flex min-w-0 items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-slate-100"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-blue-200">
-              {getInitials(user.name)}
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white shadow-md ${getAvatarGradient((user.avatarColor as AvatarColorId) || "blue")}`}>
+              {renderAvatarIcon((user.avatarIcon as AvatarIconId) || "initials", getInitials(user.name))}
             </span>
             <span className="hidden min-w-0 sm:block">
               <span className="block max-w-44 truncate text-sm font-bold text-[#25304a]">
