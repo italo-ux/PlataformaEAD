@@ -75,7 +75,7 @@ export default function CoursesPage() {
       <Navbar user={user} />
       <main>
         <section className="bg-blue-600 text-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-4 py-7 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-4 py-7 pr-16 sm:px-6 sm:pr-16 lg:px-8">
             <div className="flex items-center gap-5">
               <BookOpen size={34} />
               <h1 className="text-2xl font-black sm:text-3xl">{title}</h1>
