@@ -119,7 +119,7 @@ describe("Login and route permissions", () => {
   it.each([
     ["aluno", "/home"],
     ["professor", "/professor/cursos/novo"],
-    ["admin", "/perfil"],
+    ["admin", "/admin/estatisticas"],
   ] as [UserRole, string][])(
     "routes %s after a real API login",
     async (role, destination) => {

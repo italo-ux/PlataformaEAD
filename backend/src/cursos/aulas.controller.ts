@@ -28,7 +28,7 @@ import { RepairAulaVideoDto } from './dto/repair-aula-video.dto';
 
 @Controller('cursos/:cursoId/aulas')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN, UserRole.FUNCIONARIO)
+@Roles(UserRole.PROFESSOR, UserRole.ADMIN)
 export class AulasController {
   constructor(private readonly aulasService: AulasService) {}
 

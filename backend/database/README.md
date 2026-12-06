@@ -32,7 +32,7 @@ createdb plataforma_ead
 
 ### 2️⃣ Escolher o caminho de instalação
 
-Para um banco vazio, prefira aplicar as migrations 1 a 17 na sequência abaixo.
+Para um banco vazio, prefira aplicar as migrations 1 a 22 na sequência abaixo.
 Como alternativa, `schema.sql` cria o esquema consolidado em um banco vazio:
 
 ```bash
@@ -41,8 +41,8 @@ psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/schema.sql
 
 Escolha apenas um desses caminhos para a instalação inicial. Para atualizar um
 banco existente, identifique quais migrations já foram aplicadas e execute
-somente as pendentes, em ordem numérica, até a 17. Por exemplo, um banco
-atualizado até a 9 precisa das migrations 10, 11, 12, 13, 14, 15, 16 e 17.
+somente as pendentes, em ordem numérica, até a 22. Por exemplo, um banco
+atualizado até a 9 precisa das migrations 10 a 22.
 
 Os scripts são executados manualmente, sem um registro automático de versões
 aplicadas. Registre cada aplicação no controle de implantação e confira o schema
@@ -71,6 +71,11 @@ psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/15_certificate_templates.sql
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/16_youtube_validation_schedule.sql
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/17_lesson_pdf_attachments.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/18_course_certificado_id.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/19_course_publico_alvo.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/20_unlimited_quiz_attempts.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/21_course_availability_duration.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/22_employee_and_archived_roles.sql
 ```
 
 > Use somente os scripts desta versão: a migração 3 histórica era destrutiva.
@@ -95,7 +100,7 @@ A migration 17 guarda PDFs de aula em tabela separada, com exclusão em cascata
 quando a aula é removida. O arquivo tem limite de 6 MiB; somente metadados são
 carregados nas consultas comuns de aulas e cursos.
 
-Em instalações Supabase, após aplicar as migrations até a 17, execute também
+Em instalações Supabase, após aplicar as migrations até a 22, execute também
 `database/supabase-rls.sql` com uma role administrativa. O script é idempotente
 e cobre inclusive PDFs, modelos de certificado e imagens de assinatura. A role
 `plataformaead_app` e seus grants mínimos devem existir antes da execução; a
@@ -108,6 +113,10 @@ Para validar a sequência em um PostgreSQL descartável, execute
 `npm run test:postgres` a partir de `backend/`. O comando exige permissão de
 `CREATE DATABASE`, cria e remove um banco temporário e não aplica migrations
 ao banco configurado em `DB_NAME`.
+Para verificar também o script RLS, use exclusivamente uma instância de teste
+descartável com as roles `anon`, `authenticated` e `plataformaead_app` já
+criadas, e execute o mesmo comando com `TEST_SUPABASE_RLS=true`. Essa opção
+aplica as políticas apenas ao banco temporário criado pelo teste.
 
 Antes da migration 7, diagnostique matrículas duplicadas:
 
@@ -268,9 +277,10 @@ DB_NAME=plataforma_ead
 DB_SYNCHRONIZE=false
 ```
 
-Mantenha `DB_SYNCHRONIZE=false` quando usar as migrations. O modo automático
-só deve ser habilitado explicitamente em um banco de desenvolvimento
-descartável.
+Mantenha `DB_SYNCHRONIZE=false`: o backend recusa iniciar com sincronização
+automática habilitada. Aplique as migrations também em bancos descartáveis.
+Quando `DB_SSL=true`, o certificado do servidor é verificado; configure
+`DB_SSL_CA` com a CA do provedor quando ela não for confiável pelo sistema.
 
 ## 📞 Suporte
 

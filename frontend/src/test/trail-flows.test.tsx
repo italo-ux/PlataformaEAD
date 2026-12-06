@@ -18,7 +18,6 @@ const course: Curso = {
   carga_horaria: 10,
   categoria: "Tecnologia",
   nivel: "Iniciante",
-  ambiente_teste: false,
   id_instrutor: "22222222-2222-4222-8222-222222222222",
   status: "publicado",
 };
@@ -81,6 +80,7 @@ describe("Real trail flows", () => {
       .spyOn(trailService, "createTrail")
       .mockResolvedValue(trail);
     render(<AdminTrailManagement />);
+    expect(screen.queryByLabelText("Nível")).toBeNull();
 
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Nome da trilha"), trail.nome);
@@ -93,7 +93,6 @@ describe("Real trail flows", () => {
         nome: trail.nome,
         descricao: trail.descricao,
         capa: undefined,
-        nivel: undefined,
         cor_fundo: "#3f5fd8",
         courseIds: [course.id],
       }),

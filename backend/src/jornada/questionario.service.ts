@@ -10,6 +10,7 @@ import { AuthenticatedUser } from '../auth/authenticated-user.interface';
 import { Certificado } from '../certificados/certificado.entity';
 import { CertificateIssuanceService } from '../certificados/certificate-issuance.service';
 import { AulaTipo } from '../cursos/aula.entity';
+import { CursosService } from '../cursos/cursos.service';
 import { QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
 import {
   Questionario,
@@ -25,6 +26,7 @@ export class QuestionarioService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly certificateIssuance: CertificateIssuanceService,
+    private readonly cursosService: CursosService,
   ) {}
 
   async getLatestResult(
@@ -32,6 +34,7 @@ export class QuestionarioService {
     lessonId: string,
     actor: AuthenticatedUser,
   ) {
+    await this.cursosService.findOne(courseId, actor);
     const enrollment = await this.dataSource.getRepository(Matricula).findOne({
       where: { id_usuario: actor.userId, id_curso: courseId },
       relations: { aulas: true },
@@ -65,17 +68,8 @@ export class QuestionarioService {
       });
     if (!attempt) return null;
 
-    const maxAttempts = quiz.max_tentativas ?? null;
-    const attemptsRemaining =
-      maxAttempts !== null && maxAttempts > 0
-        ? Math.max(0, maxAttempts - attempt.numero)
-        : 999;
-    const revealAnswerKey =
-      !attempt.aprovado &&
-      maxAttempts !== null &&
-      maxAttempts > 0 &&
-      attemptsRemaining === 0;
-
+    const attemptsRemaining = null;
+    const revealAnswerKey = false;
     const questionsById = new Map(
       quiz.perguntas.map((question) => [question.id, question]),
     );
@@ -104,12 +98,13 @@ export class QuestionarioService {
     };
   }
 
-  submit(
+  async submit(
     courseId: string,
     lessonId: string,
     input: SubmitQuestionarioDto,
     actor: AuthenticatedUser,
   ) {
+    await this.cursosService.findOne(courseId, actor);
     return this.dataSource.transaction(async (manager) => {
       const enrollmentRepository = manager.getRepository(Matricula);
       const lockedEnrollment = await enrollmentRepository.findOne({
@@ -119,6 +114,9 @@ export class QuestionarioService {
       if (!lockedEnrollment)
         throw new ForbiddenException('Inicie o curso antes de responder.');
 
+      // PostgreSQL não permite FOR UPDATE no lado anulável de LEFT JOINs.
+      // A matrícula já está bloqueada; carregamos as relações em uma segunda
+      // consulta, ainda dentro da mesma transação e sob o mesmo lock.
       const enrollment = await enrollmentRepository.findOne({
         where: { id: lockedEnrollment.id },
         relations: { curso: true, usuario: true, aulas: { aula: true } },
@@ -155,16 +153,6 @@ export class QuestionarioService {
           id_questionario: quiz.id,
           id_matricula: enrollment.id,
         });
-
-      if (
-        quiz.max_tentativas !== null &&
-        quiz.max_tentativas !== undefined &&
-        quiz.max_tentativas > 0 &&
-        previousAttempts >= quiz.max_tentativas
-      ) {
-        throw new ConflictException('O limite de tentativas foi atingido.');
-      }
-
       if (input.respostas.length !== quiz.perguntas.length) {
         throw new BadRequestException(
           'Responda todas as perguntas antes de finalizar.',
@@ -210,11 +198,10 @@ export class QuestionarioService {
         }
         return { question, selected, correct };
       });
-      const percentage =
-        possiblePoints > 0
-          ? Number(((earnedPoints / possiblePoints) * 100).toFixed(2))
-          : 0;
-      const approved = percentage >= QUIZ_PASS_PERCENTAGE;
+      const rawPercentage =
+        possiblePoints > 0 ? (earnedPoints / possiblePoints) * 100 : 0;
+      const percentage = Math.floor(rawPercentage * 100) / 100;
+      const approved = rawPercentage >= QUIZ_PASS_PERCENTAGE;
       const attempt = await manager.save(
         manager.create(TentativaQuestionario, {
           id_questionario: quiz.id,
@@ -249,16 +236,8 @@ export class QuestionarioService {
         await this.refreshEnrollment(manager, enrollment, progress);
       }
 
-      const maxAttempts = quiz.max_tentativas ?? null;
-      const attemptsRemaining =
-        maxAttempts !== null && maxAttempts > 0
-          ? Math.max(0, maxAttempts - attempt.numero)
-          : 999;
-      const revealAnswerKey =
-        !approved &&
-        maxAttempts !== null &&
-        maxAttempts > 0 &&
-        attemptsRemaining === 0;
+      const attemptsRemaining = null;
+      const revealAnswerKey = false;
 
       return {
         tentativa_id: attempt.id,
@@ -310,6 +289,7 @@ export class QuestionarioService {
         studentName: enrollment.usuario.name,
         courseName: enrollment.curso.nome,
         courseHours: enrollment.curso.carga_horaria ?? 0,
+            templateId: enrollment.curso.certificado_id,
         completedAt: enrollment.concluido_em!,
       });
     }

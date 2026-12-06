@@ -8,7 +8,6 @@ import {
   Download,
   Trophy,
   Award,
-  BarChart2,
 } from "lucide-react";
 import Footer from "../components/Footer/Footer";
 import Navbar from "../components/Navbar/Navbar";
@@ -19,8 +18,6 @@ import journeyService, {
   type EnrollmentSummary,
 } from "../services/journeyService";
 import { AchievementsTab } from "../components/studentDashboard/AchievementsTab";
-import { RankingTab } from "../components/studentDashboard/RankingTab";
-import { studentDashboardUsesDemoData } from "../services/studentDashboardService";
 
 function formatStudyTime(totalSeconds: number) {
   const totalMinutes = Math.floor(totalSeconds / 60);
@@ -31,7 +28,7 @@ function formatStudyTime(totalSeconds: number) {
     : `${minutes}m`;
 }
 
-type ActiveTab = "cursos" | "conquistas" | "ranking" | "certificados";
+type ActiveTab = "cursos" | "conquistas" | "certificados";
 
 export default function DashboardAluno() {
   const navigate = useNavigate();
@@ -40,8 +37,7 @@ export default function DashboardAluno() {
   const requestedTab = searchParams.get("aba");
   const activeTab: ActiveTab =
     requestedTab === "certificados" ||
-    requestedTab === "conquistas" ||
-    requestedTab === "ranking"
+    requestedTab === "conquistas"
       ? requestedTab
       : "cursos";
   const setActiveTab = (tab: ActiveTab) => {
@@ -56,7 +52,7 @@ export default function DashboardAluno() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user?.role !== "aluno" && user?.role !== "funcionario") return;
+    if ((user?.role !== "aluno" && user?.role !== "funcionario")) return;
     let cancelled = false;
     Promise.all([journeyService.listEnrollments(), certificateService.list()])
       .then(([enrollmentData, certificateData]) => {
@@ -102,9 +98,7 @@ export default function DashboardAluno() {
   }, [enrollments]);
 
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "aluno" && user.role !== "funcionario") {
-    return <Navigate to="/home" replace />;
-  }
+  if ((user.role !== "aluno" && user.role !== "funcionario")) return <Navigate to="/home" replace />;
 
   const quickStats = [
     {
@@ -124,7 +118,6 @@ export default function DashboardAluno() {
   const tabButtons = [
     { id: "cursos", label: "Cursos", icon: BookOpen },
     { id: "conquistas", label: "Conquistas", icon: Award },
-    { id: "ranking", label: "Ranking", icon: BarChart2 },
     { id: "certificados", label: "Certificados", icon: Trophy },
   ] as const;
 
@@ -134,7 +127,7 @@ export default function DashboardAluno() {
       <header className="border-b border-blue-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <p className="text-sm font-bold uppercase tracking-wide text-blue-600">
-            Painel de Desempenho
+            Painel do aluno
           </p>
           <h1 className="mt-2 text-4xl font-black text-[#25304a]">
             Olá, {user.name}
@@ -180,7 +173,7 @@ export default function DashboardAluno() {
           })}
         </section>
 
-        <nav className="mt-8" aria-label="Abas do painel de desempenho">
+        <nav className="mt-8" aria-label="Abas do painel do aluno">
           <div className="flex flex-wrap gap-2 overflow-x-auto pb-2" role="tablist">
             {tabButtons.map((tab) => {
               const Icon = tab.icon;
@@ -204,13 +197,6 @@ export default function DashboardAluno() {
             })}
           </div>
         </nav>
-
-        {studentDashboardUsesDemoData &&
-          (activeTab === "conquistas" || activeTab === "ranking") && (
-            <p role="note" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
-              Dados demonstrativos: esta aba ainda não reflete o progresso real.
-            </p>
-          )}
 
         {loading && (activeTab === "cursos" || activeTab === "certificados") ? (
           <p className="py-12 text-center text-slate-600">Carregando dados da jornada...</p>
@@ -287,8 +273,6 @@ export default function DashboardAluno() {
           </section>
         ) : activeTab === "conquistas" ? (
           <AchievementsTab />
-        ) : activeTab === "ranking" ? (
-          <RankingTab user={user} />
         ) : (
           <section className="mt-6 space-y-4">
             {certificates.length === 0 ? (

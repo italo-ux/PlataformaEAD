@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import {
+  Award,
   FilePenLine,
   BarChart3,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   Home,
   LogOut,
   Menu,
+  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
@@ -22,6 +23,7 @@ import type { User } from "../../data/userMock";
 import { clearAuthenticatedUser } from "../../services/userService";
 
 import courseService from "../../services/courseService";
+import certificateService from "../../services/certificateService";
 import journeyService, {
   type EnrollmentSummary,
 } from "../../services/journeyService";
@@ -29,11 +31,7 @@ import journeyService, {
 const mainItems = [
   { to: "/home", label: "HOME", icon: Home },
   { to: "/courses", label: "CURSOS", icon: BookOpen },
-  { to: "/quem-somos", label: "QUEM SOMOS", icon: UsersRound },
-];
-
-const publicItems = [
-  { to: "/home", label: "INÍCIO", icon: Home },
+  { to: "/feedback", label: "FEEDBACKS", icon: MessageSquareText },
   { to: "/quem-somos", label: "QUEM SOMOS", icon: UsersRound },
 ];
 
@@ -48,10 +46,17 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
-function AuthenticatedNavigation({ user }: { user: User }) {
+function AuthenticatedNavigation({
+  user,
+  hideTopbar,
+}: {
+  user: User;
+  hideTopbar: boolean;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const [nextCourse, setNextCourse] = useState<EnrollmentSummary | null>(null);
+  const [certificateCount, setCertificateCount] = useState<number | null>(null);
   const [courseCount, setCourseCount] = useState<number | null>(null);
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [summaryUnavailable, setSummaryUnavailable] = useState(false);
@@ -59,12 +64,13 @@ function AuthenticatedNavigation({ user }: { user: User }) {
   useEffect(() => {
     let cancelled = false;
     const refreshSummary = async () => {
-      if (user.role === "aluno" || user.role === "funcionario") {
+      if ((user.role === "aluno" || user.role === "funcionario")) {
         const results = await Promise.allSettled([
           journeyService.listEnrollments(),
+          certificateService.list(),
         ]);
         if (cancelled) return;
-        const [enrollments] = results;
+        const [enrollments, certificates] = results;
         setSummaryUnavailable(enrollments.status === "rejected");
         if (enrollments.status === "fulfilled") {
           const active = enrollments.value
@@ -75,6 +81,8 @@ function AuthenticatedNavigation({ user }: { user: User }) {
             );
           setNextCourse(active[0] ?? null);
         }
+        if (certificates.status === "fulfilled")
+          setCertificateCount(certificates.value.length);
       } else if (user.role === "professor") {
         try {
           const courses = await courseService.listCourses();
@@ -103,7 +111,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
     () => localStorage.getItem("ead.sidebar.collapsed") === "true",
   );
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [adminCoursesOpen, setAdminCoursesOpen] = useState(true);
 
   useEffect(() => {
     document.body.classList.add("authenticated-layout");
@@ -126,13 +133,13 @@ function AuthenticatedNavigation({ user }: { user: User }) {
   };
 
   const roleLabel =
-    user.role === "aluno"
-      ? "Aluno"
-      : user.role === "professor"
+    user.role === "funcionario"
+      ? "Funcionário"
+      : user.role === "aluno"
+        ? "Aluno"
+        : user.role === "professor"
         ? "Professor"
-        : user.role === "funcionario"
-          ? "Funcionário"
-          : "Administrador";
+        : "Administrador";
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     `group flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
@@ -146,7 +153,7 @@ function AuthenticatedNavigation({ user }: { user: User }) {
   const labelClass = collapsed ? "lg:sr-only" : "";
 
   return (
-    <div className="h-[72px]">
+    <div className={hideTopbar ? "h-0" : "h-[72px]"}>
       {mobileOpen && (
         <button
           type="button"
@@ -220,8 +227,9 @@ function AuthenticatedNavigation({ user }: { user: User }) {
             <nav className="nav-links mt-3 space-y-1.5">
               {mainItems.map((item) => {
                 const Icon = item.icon;
-                const isAdminCourses =
-                  item.to === "/courses" && user.role === "admin";
+                const canAddCourses =
+                  item.to === "/courses" &&
+                  (user.role === "admin" || user.role === "professor");
 
                 return (
                   <div key={item.to}>
@@ -231,60 +239,39 @@ function AuthenticatedNavigation({ user }: { user: User }) {
                         end={item.to === "/home"}
                         onClick={closeMobile}
                         className={({ isActive }) =>
-                          `${itemClass({ isActive })} ${isAdminCourses ? (collapsed ? "pr-11 lg:pr-3" : "pr-11") : ""}`
+                          `${itemClass({ isActive })} ${canAddCourses ? (collapsed ? "pr-11 lg:pr-3" : "pr-11") : ""}`
                         }
                         title={collapsed ? item.label : undefined}
                       >
                         <Icon size={20} className="shrink-0" />
                         <span className={labelClass}>{item.label}</span>
                       </NavLink>
-                      {isAdminCourses && (
+                      {canAddCourses && !collapsed && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setAdminCoursesOpen((current) => !current)
-                          }
-                          className={`absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white ${collapsed ? "lg:hidden" : ""}`}
-                          aria-label={
-                            adminCoursesOpen
-                              ? "Fechar submenu de cursos"
-                              : "Abrir submenu de cursos"
-                          }
-                          aria-expanded={adminCoursesOpen}
-                          aria-controls="admin-courses-submenu"
+                          onClick={() => {
+                            closeMobile();
+                            navigate("/professor/cursos/novo");
+                          }}
+                          className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+                          aria-label="Adicionar curso"
+                          title="Adicionar curso"
                         >
-                          <ChevronDown
-                            size={17}
-                            className={`transition-transform duration-200 ${adminCoursesOpen ? "rotate-180" : ""}`}
-                          />
+                          <PlusCircle size={18} />
                         </button>
                       )}
                     </div>
-                    {isAdminCourses && adminCoursesOpen && (
-                      <div
-                        id="admin-courses-submenu"
-                        className={collapsed ? "lg:hidden" : ""}
+                    {canAddCourses && collapsed && (
+                      <NavLink
+                        to="/professor/cursos/novo"
+                        onClick={closeMobile}
+                        className={`${itemClass({ isActive: false })} mt-1.5`}
+                        title="Adicionar curso"
+                        aria-label="Adicionar curso"
                       >
-                        <NavLink
-                          to="/professor/cursos/novo"
-                          onClick={closeMobile}
-                          className={({ isActive }) =>
-                            `group mt-1 flex min-h-10 items-center gap-2 rounded-r-xl border-l-2 px-3 text-xs font-semibold transition ${
-                              collapsed
-                                ? "lg:justify-center lg:border-l-0"
-                                : "ml-6 pl-4"
-                            } ${
-                              isActive
-                                ? "border-blue-300 bg-blue-500/20 text-blue-100"
-                                : "border-slate-600 text-slate-400 hover:border-blue-300 hover:bg-white/10 hover:text-white"
-                            }`
-                          }
-                          title={collapsed ? "Adicionar curso" : undefined}
-                        >
-                          <PlusCircle size={16} className="shrink-0" />
-                          <span className={labelClass}>Adicionar curso</span>
-                        </NavLink>
-                      </div>
+                        <PlusCircle size={20} className="shrink-0" />
+                        <span className={labelClass}>Adicionar curso</span>
+                      </NavLink>
                     )}
                   </div>
                 );
@@ -299,6 +286,44 @@ function AuthenticatedNavigation({ user }: { user: User }) {
               Minha área
             </p>
             <div className="mt-3 space-y-1.5">
+              {user.role === "admin" && (
+                <NavLink
+                  to="/certificados"
+                  onClick={closeMobile}
+                  className={itemClass}
+                  title={collapsed ? "Certificados" : undefined}
+                >
+                  <Award size={20} className="shrink-0" />
+                  <span className={labelClass}>Certificados</span>
+                </NavLink>
+              )}
+              {(user.role === "aluno" || user.role === "funcionario") && (
+                <>
+                  <Link
+                    to="/dashboard?aba=certificados"
+                    onClick={closeMobile}
+                    className={itemClass({
+                      isActive:
+                        location.pathname === "/dashboard" &&
+                        new URLSearchParams(location.search).get("aba") ===
+                          "certificados",
+                    })}
+                    title="Certificados"
+                    aria-label="Certificados"
+                  >
+                    <Award size={20} className="shrink-0" />
+                    <span className={labelClass}>Certificados</span>
+                    {certificateCount !== null && (
+                      <span
+                        aria-hidden="true"
+                        className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${collapsed ? "lg:hidden" : ""}`}
+                      >
+                        {certificateCount}
+                      </span>
+                    )}
+                  </Link>
+                </>
+              )}
               {user.role === "professor" && (
                 <div
                   className={`space-y-1 rounded-2xl border border-white/10 bg-white/5 p-1 ${collapsed ? "lg:border-transparent lg:bg-transparent lg:p-0" : ""}`}
@@ -356,22 +381,18 @@ function AuthenticatedNavigation({ user }: { user: User }) {
                 <NavLink
                   to="/dashboard"
                   onClick={closeMobile}
-                  className={itemClass}
+                  className={() =>
+                    itemClass({
+                      isActive:
+                        location.pathname === "/dashboard" &&
+                        new URLSearchParams(location.search).get("aba") !==
+                          "certificados",
+                    })
+                  }
                   title={collapsed ? "Meu Desempenho" : undefined}
                 >
                   <BarChart3 size={20} className="shrink-0" />
                   <span className={labelClass}>Meu Desempenho</span>
-                </NavLink>
-              )}
-              {user.role === "professor" && (
-                <NavLink
-                  to="/professor/cursos/novo"
-                  onClick={closeMobile}
-                  className={itemClass}
-                  title={collapsed ? "Adicionar curso" : undefined}
-                >
-                  <PlusCircle size={20} className="shrink-0" />
-                  <span className={labelClass}>Adicionar curso</span>
                 </NavLink>
               )}
               {user.role === "admin" && (
@@ -389,9 +410,9 @@ function AuthenticatedNavigation({ user }: { user: User }) {
           </div>
 
           <div
-            className={`mx-3 mb-5 mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
+            className={`mx-3 mb-5 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
           >
-            {user.role === "aluno" || user.role === "funcionario" ? (
+            {(user.role === "aluno" || user.role === "funcionario") ? (
               <>
                 <p className="text-xs font-semibold text-blue-300">
                   Sua próxima aula
@@ -430,14 +451,6 @@ function AuthenticatedNavigation({ user }: { user: User }) {
                     ? "Organize seus próximos cursos"
                     : `${courseCount} cursos · ${draftCount ?? 0} rascunhos`}
                 </p>
-                <Link
-                  to="/professor/cursos/novo"
-                  onClick={closeMobile}
-                  className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-blue-300 hover:text-white"
-                >
-                  Criar curso
-                  <PlusCircle size={14} />
-                </Link>
               </>
             ) : (
               <p className="text-xs text-slate-400">
@@ -479,39 +492,54 @@ function AuthenticatedNavigation({ user }: { user: User }) {
         </div>
       </aside>
 
-      <header className="authenticated-topbar fixed right-0 top-0 z-30 h-[72px] border-b border-slate-200/80 bg-white/90 backdrop-blur-xl transition-[left] duration-300">
-        <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 lg:hidden"
-              aria-label="Abrir menu lateral"
-            >
-              <Menu size={21} />
-            </button>
-          </div>
-
-          <Link
-            to="/perfil"
-            className="flex min-w-0 items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-slate-100"
+      {hideTopbar ? (
+        <div className="fixed right-4 top-4 z-30 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50"
+            aria-label="Abrir menu lateral"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-blue-200">
-              {getInitials(user.name)}
-            </span>
-            <span className="hidden min-w-0 sm:block">
-              <span className="block max-w-44 truncate text-sm font-bold text-[#25304a]">
-                {user.name}
-              </span>
-              <span className="block text-xs text-slate-500">{roleLabel}</span>
-            </span>
-            <ChevronRight
-              size={17}
-              className="hidden text-slate-400 sm:block"
-            />
-          </Link>
+            <Menu size={21} />
+          </button>
         </div>
-      </header>
+      ) : (
+        <header className="authenticated-topbar fixed right-0 top-0 z-30 h-[72px] border-b border-slate-200/80 bg-white/90 backdrop-blur-xl transition-[left] duration-300">
+          <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 lg:hidden"
+                aria-label="Abrir menu lateral"
+              >
+                <Menu size={21} />
+              </button>
+            </div>
+
+            <Link
+              to="/perfil"
+              className="flex min-w-0 items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-slate-100"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-blue-200">
+                {getInitials(user.name)}
+              </span>
+              <span className="hidden min-w-0 sm:block">
+                <span className="block max-w-44 truncate text-sm font-bold text-[#25304a]">
+                  {user.name}
+                </span>
+                <span className="block text-xs text-slate-500">
+                  {roleLabel}
+                </span>
+              </span>
+              <ChevronRight
+                size={17}
+                className="hidden text-slate-400 sm:block"
+              />
+            </Link>
+          </div>
+        </header>
+      )}
     </div>
   );
 }
@@ -530,7 +558,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
           />
         </div>
         <div className="nav-links hidden items-center gap-7 lg:flex">
-          {publicItems.map((item) => (
+          {mainItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -568,7 +596,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
       {mobileOpen && (
         <div className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg lg:hidden">
           <div className="space-y-1">
-            {publicItems.map((item) => (
+            {mainItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -579,7 +607,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
               </NavLink>
             ))}
           </div>
-          <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
             {!hideLoginLink && (
               <Link
                 to="/login"
@@ -602,14 +630,16 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
 }
 
 export default function Navbar({
+  hideAuthenticatedTopbar = true,
   hideLoginLink = false,
   user,
 }: {
+  hideAuthenticatedTopbar?: boolean;
   hideLoginLink?: boolean;
   user: User | null;
 }) {
   return user ? (
-    <AuthenticatedNavigation user={user} />
+    <AuthenticatedNavigation user={user} hideTopbar={hideAuthenticatedTopbar} />
   ) : (
     <PublicNavigation hideLoginLink={hideLoginLink} />
   );

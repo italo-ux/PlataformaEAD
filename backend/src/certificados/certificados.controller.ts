@@ -20,6 +20,11 @@ import { CertificadosService } from './certificados.service';
 export class CertificadosController {
   constructor(private readonly certificadosService: CertificadosService) {}
 
+  @Get('certificados/validar/:codigo')
+  validate(@Param('codigo') codigo: string) {
+    return this.certificadosService.validate(codigo);
+  }
+
   @Get('usuarios/me/certificados')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)

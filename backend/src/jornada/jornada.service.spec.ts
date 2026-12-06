@@ -25,21 +25,43 @@ describe('mergeWatchedRanges', () => {
     ]);
   });
 
+  it('não conta intervalos pequenos que não foram assistidos', () => {
+    expect(mergeWatchedRanges([[0, 40]], [40.2, 90])).toEqual([
+      [0, 40],
+      [40.2, 90],
+    ]);
+  });
+
   it('normalizes invalid negative boundaries without adding coverage', () => {
     expect(mergeWatchedRanges([], [-5, 4])).toEqual([[0, 4]]);
   });
 });
 
 describe('trusted progress policy', () => {
-  it('trims legacy ranges to the official duration and recalculates completion', () => {
+  it('não conclui uma aula de vídeo pela cobertura assistida', () => {
+    const progress = {
+      intervalos_assistidos: [[0, 89.999]],
+      concluida: false,
+      concluida_em: null,
+    } as import('./progresso-aula.entity').ProgressoAula;
+    updateLessonCoverage(progress, 100);
+    expect(progress.percentual).toBe(89.99);
+    expect(progress.concluida).toBe(false);
+    progress.intervalos_assistidos = [[0, 90]];
+    updateLessonCoverage(progress, 100);
+    expect(progress.concluida).toBe(false);
+    expect(progress.percentual).toBe(90);
+  });
+
+  it('trims legacy ranges without automatically completing the lesson', () => {
     const progress = {
       intervalos_assistidos: trimWatchedRanges([[0, 120]], 100),
       concluida: false,
       concluida_em: null,
     } as import('./progresso-aula.entity').ProgressoAula;
-    expect(updateLessonCoverage(progress, 100, new Date())).toBe(100);
-    expect(progress.percentual).toBe(100);
-    expect(progress.concluida).toBe(true);
+    expect(updateLessonCoverage(progress, 100)).toBe(100);
+    expect(progress.percentual).toBe(99);
+    expect(progress.concluida).toBe(false);
   });
 
   it('accepts continuous playback up to 2x and rejects faster advances', () => {

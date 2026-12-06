@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AchievementsTab } from "../components/studentDashboard/AchievementsTab";
 import { mockStudentDashboardService } from "../data/mocks/studentDashboardMock";
+import { studentDashboardService } from "../services/studentDashboardService";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Conquistas demonstrativas", () => {
   it("mantém exatamente uma conquista em cada estado, inclusive em Todas", async () => {
@@ -29,6 +30,7 @@ describe("Conquistas demonstrativas", () => {
   });
 
   it("mostra os três cartões em Todas e um por filtro na interface", async () => {
+    vi.spyOn(studentDashboardService, "getAchievements").mockImplementation(mockStudentDashboardService.getAchievements);
     const user = userEvent.setup();
     render(<AchievementsTab />);
 

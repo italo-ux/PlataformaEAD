@@ -23,7 +23,7 @@ questionário, conclusão e certificado PDF verificável.
 1. Copie `.env.example` para `backend/.env` e preencha banco, JWT e SMTP.
 2. Crie o banco configurado em `DB_NAME`.
 3. Faça backup se o banco já contiver dados.
-4. Em um banco vazio, aplique as migrations **1 a 17 em ordem numérica**, com
+4. Em um banco vazio, aplique as migrations **1 a 22 em ordem numérica**, com
    `ON_ERROR_STOP=1`, seguindo o [guia do banco](backend/database/README.md).
    Em um banco existente, aplique somente as pendentes e pare no primeiro erro.
 5. Instale e execute cada aplicação:
@@ -67,30 +67,7 @@ Cada nova emissão copia para o certificado um snapshot JSON do modelo e cópias
 binárias das imagens. Assim, editar um modelo não altera PDFs já emitidos.
 Certificados anteriores à migration 15 continuam usando o layout legado.
 
-Uma aula conclui com 90% de cobertura única do vídeo. Temporariamente, a duração
-é informada como `MM:SS` pelo professor ou administrador; o frontend a converte
-para segundos ao cadastrar a aula. O
-backend deriva os intervalos de heartbeats temporizados, aceita reprodução até
-2x e não aceita duração nem intervalos enviados pelo player do aluno. Repetições e intervalos sobrepostos não
-contam duas vezes. Depois da primeira matrícula, a estrutura de
-aulas e a exclusão do curso ficam bloqueadas; mudanças estruturais futuras
-devem usar uma nova versão do curso.
-
-### Cursos de teste
-
-Em desenvolvimento ou homologação, habilite as duas variáveis abaixo para
-mostrar a opção **Ambiente de teste** no formulário e autorizar o atalho no
-backend:
-
-```dotenv
-ALLOW_TEST_COURSE_BYPASS=true
-VITE_ENABLE_TEST_COURSES=true
-```
-
-`ALLOW_TEST_COURSE_BYPASS` deve ficar `false` em produção. Quando um aluno
-inicia um curso marcado como teste, a matrícula e todas as aulas são concluídas
-com 100%, sem contabilizar tempo assistido, e o certificado é emitido na mesma
-transação. O modo não pode ser alterado depois da primeira matrícula.
+Para concluir uma aula em vídeo, o aluno clica em **Próximo** abaixo do player; não há exigência de percentual assistido. A duração continua informada como `MM:SS` pelo professor ou administrador e é convertida para segundos no cadastro. Os heartbeats registram a reprodução, mas não concluem a aula. Depois da primeira matrícula, a estrutura de aulas e a exclusão do curso ficam bloqueadas; mudanças estruturais futuras devem usar uma nova versão do curso.
 
 ## Verificação
 
@@ -119,7 +96,7 @@ login, matrícula, aulas sequenciais, conclusão concorrente, PDF e validação.
 2. Faça backup do banco de homologação.
 3. Identifique as migrations já aplicadas e rode os diagnósticos de duplicidade
    e propriedade descritos no [guia do banco](backend/database/README.md).
-4. Aplique todas as migrations pendentes até a 17 em homologação, em ordem
+4. Aplique todas as migrations pendentes até a 22 em homologação, em ordem
    numérica, interrompendo a sequência em qualquer erro.
 5. A migration 8 retorna cursos antigos sem ID e duração cadastrados para
    rascunho. Revise a URL e informe a duração de cada aula antes de republicar.
@@ -131,6 +108,9 @@ login, matrícula, aulas sequenciais, conclusão concorrente, PDF e validação.
 8. A migration 16 agenda a revalidação de vídeos. Antes de iniciar o backend,
    confira o modo de conexão exigido no [guia de escalabilidade](docs/README_ESCALABILIDADE.md).
 9. A migration 17 cria a tabela separada de anexos PDF das aulas (até 6 MiB).
-10. Só então repita o procedimento em produção.
+10. As migrations 18 a 22 adicionam as opções do curso, removem o limite de
+    tentativas e acrescentam disponibilidade, papel de funcionário e arquivamento.
+11. Só então repita o procedimento em produção.
 
-Mantenha `DB_SYNCHRONIZE=false` fora de bancos descartáveis.
+Mantenha `DB_SYNCHRONIZE=false`: o backend recusa a inicialização com a
+sincronização automática habilitada. Use as migrations também em testes.

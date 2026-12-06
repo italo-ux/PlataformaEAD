@@ -7,13 +7,13 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 DO $$ BEGIN
-    CREATE TYPE user_role AS ENUM ('aluno', 'professor', 'admin');
+    CREATE TYPE user_role AS ENUM ('aluno', 'professor', 'admin', 'funcionario');
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE curso_status AS ENUM ('rascunho', 'publicado');
+    CREATE TYPE curso_status AS ENUM ('rascunho', 'publicado', 'arquivado');
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
@@ -81,6 +81,9 @@ CREATE TABLE IF NOT EXISTS cursos (
     descricao TEXT,
     url_foto VARCHAR(255),
     carga_horaria INTEGER,
+    disponibilidade_dias INTEGER CHECK (disponibilidade_dias BETWEEN 1 AND 36500),
+    certificado_id VARCHAR(255),
+    publico_alvo VARCHAR(50) DEFAULT 'geral',
     categoria VARCHAR(255),
     nivel VARCHAR(100),
     cor_fundo VARCHAR(7) NOT NULL DEFAULT '#3f5fd8',
@@ -131,7 +134,7 @@ CREATE TABLE IF NOT EXISTS questionarios (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_aula UUID NOT NULL UNIQUE,
     nota_minima NUMERIC(5,2) NOT NULL DEFAULT 70 CHECK (nota_minima = 70),
-    max_tentativas INTEGER NOT NULL DEFAULT 3 CHECK (max_tentativas = 3),
+    max_tentativas INTEGER,
     pontos_base INTEGER NOT NULL DEFAULT 0 CHECK (pontos_base >= 0),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),

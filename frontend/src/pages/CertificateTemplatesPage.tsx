@@ -168,7 +168,7 @@ export default function CertificateTemplatesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  
+
   const redirectTarget = searchParams.get("redirect");
   const returnCourseId = searchParams.get("courseId");
   const openCreateOnMount = searchParams.get("novo") === "1";

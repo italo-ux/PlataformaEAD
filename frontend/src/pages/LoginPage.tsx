@@ -15,8 +15,6 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const handleSuccess = (user: User) => {
-    console.log("UTILIZADOR RECEBIDO NO LOGIN:", user); 
-    console.log("ROLE DO UTILIZADOR:", user.role);       
     if (user.mustChangeEmail || user.mustChangePassword) {
       const credentials = [
         user.mustChangeEmail ? "o e-mail" : "",
@@ -34,7 +32,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <Navbar user={null} hideLoginLink />
+      <Navbar user={null} />
       <LoginForm
         onSwitchToRegister={() => navigate("/register")}
         onSuccess={handleSuccess}

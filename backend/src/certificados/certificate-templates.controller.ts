@@ -25,6 +25,7 @@ export class CertificateTemplatesController {
   constructor(private readonly templates: CertificateTemplatesService) {}
 
   @Get()
+  @Roles(UserRole.ADMIN, UserRole.PROFESSOR)
   list() {
     return this.templates.list();
   }

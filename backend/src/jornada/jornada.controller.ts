@@ -9,9 +9,11 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
+import type { Response } from 'express';
 import { AuthenticatedUser } from '../auth/authenticated-user.interface';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -38,16 +40,22 @@ export class JornadaController {
 
   @Get('cursos/:courseId/aulas/:lessonId/questionario/tentativas')
   @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
-  getLatestQuestionarioResult(
+  async getLatestQuestionarioResult(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
     @Req() request: Request & { user: AuthenticatedUser },
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.questionarioService.getLatestResult(
+    const result = await this.questionarioService.getLatestResult(
       courseId,
       lessonId,
       request.user,
     );
+    if (!result) {
+      response.status(HttpStatus.NO_CONTENT);
+      return;
+    }
+    return result;
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/questionario/tentativas')
@@ -80,13 +88,36 @@ export class JornadaController {
     );
   }
 
+  @Post('cursos/:courseId/aulas/:lessonId/video/concluir')
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
+  completeVideoLesson(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+    @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.jornadaService.completeVideoLesson(
+      courseId,
+      lessonId,
+      request.user,
+    );
+  }
+
+  @Post('cursos/:courseId/aulas/:lessonId/material/concluir')
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
+  completeMaterialLesson(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+    @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.jornadaService.completeMaterialLesson(
+      courseId,
+      lessonId,
+      request.user,
+    );
+  }
+
   @Post('cursos/:courseId/aulas/:lessonId/validar-video')
-  @Roles(
-    UserRole.ALUNO,
-    UserRole.PROFESSOR,
-    UserRole.ADMIN,
-    UserRole.FUNCIONARIO,
-  )
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO, UserRole.PROFESSOR, UserRole.ADMIN)
   validateVideo(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -121,12 +152,7 @@ export class JornadaController {
   }
 
   @Get('cursos/:courseId/jornada')
-  @Roles(
-    UserRole.ALUNO,
-    UserRole.PROFESSOR,
-    UserRole.ADMIN,
-    UserRole.FUNCIONARIO,
-  )
+  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO, UserRole.PROFESSOR, UserRole.ADMIN)
   getJourney(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Req() request: Request & { user: AuthenticatedUser },

@@ -35,11 +35,11 @@ export default function UserHome() {
   const [trailError, setTrailError] = useState("");
   const [startedCourses, setStartedCourses] = useState<EnrollmentSummary[]>([]);
   const [loadingStartedCourses, setLoadingStartedCourses] = useState(
-    user?.role === "aluno",
+    (user?.role === "aluno" || user?.role === "funcionario"),
   );
 
   useEffect(() => {
-    if (user?.role !== "aluno") {
+    if ((user?.role !== "aluno" && user?.role !== "funcionario")) {
       return;
     }
 
@@ -365,7 +365,6 @@ export default function UserHome() {
                     </p>
                     <p className="mt-5 text-xs font-medium text-slate-500">
                       {trail.cursos.length} {trail.cursos.length === 1 ? "curso" : "cursos"}
-                      {trail.nivel ? ` • ${trail.nivel}` : ""}
                     </p>
                   </div>
                 </article>

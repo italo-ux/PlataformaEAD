@@ -24,6 +24,7 @@ interface TrackedYoutubePlayerProps {
   ) => Promise<PlaybackUpdate>;
   onUpdate: (update: PlaybackUpdate) => void;
   onError: (message: string) => void;
+  onAvailable?: () => void;
 }
 
 export default function TrackedYoutubePlayer({
@@ -36,6 +37,7 @@ export default function TrackedYoutubePlayer({
   onEnd,
   onUpdate,
   onError,
+  onAvailable,
 }: TrackedYoutubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YoutubePlayer | null>(null);
@@ -43,15 +45,15 @@ export default function TrackedYoutubePlayer({
   const queueRef = useRef(Promise.resolve());
   const requestInFlightRef = useRef(false);
   const playingRef = useRef(false);
-  const callbacksRef = useRef({ onStart, onHeartbeat, onEnd, onUpdate, onError });
+  const callbacksRef = useRef({ onStart, onHeartbeat, onEnd, onUpdate, onError, onAvailable });
   const resumeAtRef = useRef(resumeAt);
   const completedRef = useRef(completed);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    callbacksRef.current = { onStart, onHeartbeat, onEnd, onUpdate, onError };
+    callbacksRef.current = { onStart, onHeartbeat, onEnd, onUpdate, onError, onAvailable };
     completedRef.current = completed;
-  }, [completed, onEnd, onError, onHeartbeat, onStart, onUpdate]);
+  }, [completed, onEnd, onError, onHeartbeat, onStart, onUpdate, onAvailable]);
 
   useEffect(() => {
     const videoId = getYoutubeVideoId(videoUrl);
@@ -72,9 +74,9 @@ export default function TrackedYoutubePlayer({
     const submit = (state: PlaybackState, close = false) => {
       const player = playerRef.current;
       if (!player || completedRef.current) return;
-      
+
       let position = Math.floor(player.getCurrentTime());
-      
+
       // Se o evento for de encerramento real (ENDED), enviamos a duração total exata do vídeo
       if (state === "ended" || close) {
         const duration = Math.floor(player.getDuration());
@@ -82,7 +84,7 @@ export default function TrackedYoutubePlayer({
           position = duration;
         }
       }
-      
+
       queueRef.current = queueRef.current
         .then(async () => {
           requestInFlightRef.current = true;
@@ -136,8 +138,10 @@ export default function TrackedYoutubePlayer({
                 target.seekTo(resumeAtRef.current, true);
               }
               setReady(true);
+              if (typeof target.getDuration === "function" && target.getDuration() > 0) callbacksRef.current.onAvailable?.();
             },
-            onStateChange: ({ data }) => {
+            onStateChange: ({ data, target }) => {
+              if (typeof target.getDuration === "function" && target.getDuration() > 0) callbacksRef.current.onAvailable?.();
               playingRef.current = data === YT.PlayerState.PLAYING;
               if (data === YT.PlayerState.PLAYING) submit("playing");
               if (data === YT.PlayerState.PAUSED) submit("paused");
@@ -152,7 +156,7 @@ export default function TrackedYoutubePlayer({
             },
           },
         });
-        
+
         // Intervalo apenas para salvar a posição (heartbeat) a cada 5s, sem avançar porcentagem prematuramente
         interval = window.setInterval(() => {
           if (playingRef.current) {
@@ -213,7 +217,7 @@ export default function TrackedYoutubePlayer({
       <div ref={containerRef} className="h-full w-full" />
       {!ready && (
         <div className="absolute inset-0 flex items-center justify-center bg-slate-950 text-sm font-semibold text-white">
-          Preparando vídeo e sessão segura...
+          Carregando vídeo...
         </div>
       )}
     </div>

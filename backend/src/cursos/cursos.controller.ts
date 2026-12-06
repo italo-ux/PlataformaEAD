@@ -80,11 +80,13 @@ export class CursosController {
   }
 
   @Patch(':id/arquivar')
+  @Roles(UserRole.PROFESSOR, UserRole.ADMIN)
   archive(@Param('id') id: string, @Req() req: { user: AuthenticatedUser }) {
     return this.cursosService.archive(id, req.user);
   }
 
   @Patch(':id/reativar')
+  @Roles(UserRole.PROFESSOR, UserRole.ADMIN)
   unarchive(@Param('id') id: string, @Req() req: { user: AuthenticatedUser }) {
     return this.cursosService.unarchive(id, req.user);
   }

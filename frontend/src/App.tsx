@@ -2,7 +2,6 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AboutPage from "./pages/AboutPage";
 import CoursesPage from "./pages/CoursesPage";
 import CourseView from "./pages/CourseView";
-import CoursePlayer from "./components/CoursePlayer"; 
 import FeedbackPage from "./pages/FeedbackPage";
 import DashboardAluno from "./pages/DashboardAluno";
 import LoginPage from "./pages/LoginPage";
@@ -47,7 +46,7 @@ function App() {
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CourseView />} />
             {/* Rota adicionada para permitir abrir aulas e questionários */}
-           <Route path="/courses/:courseId/lessons/:lessonId" element={<CoursePlayer />} />
+           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseView />} />
             <Route path="/trilhas/:trailId" element={<TrailPage />} />
             <Route path="/course" element={<Navigate to="/courses" replace />} />
             <Route path="/course/:courseId" element={<CourseView />} />

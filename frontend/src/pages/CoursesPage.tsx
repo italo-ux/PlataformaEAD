@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, BookOpen, Clock3, PlusCircle, Search } from "lucide-react";
 import Footer from "../components/Footer/Footer";
 import Navbar from "../components/Navbar/Navbar";
@@ -22,9 +22,8 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const filter = searchParams.get("filtro");
-  
   const professorFilter =
-    user?.role === "professor" && (filter === "meus" || filter === "rascunhos" || filter === "arquivados")
+    user?.role === "professor" && (filter === "meus" || filter === "rascunhos")
       ? filter
       : null;
 
@@ -46,24 +45,18 @@ export default function CoursesPage() {
     () =>
       courses.filter((course) => {
         const owned = String(course.id_instrutor) === String(user?.id);
-        
-        if (professorFilter === "meus") {
-          if (!owned || course.status === "arquivado") return false;
-        } else if (professorFilter === "rascunhos") {
-          if (!owned || course.status !== "rascunho") return false;
-        } else if (professorFilter === "arquivados") {
-          if (!owned || course.status !== "arquivado") return false;
-        } else {
-          // Na aba "Todos", ocultar arquivados para não instrutores ou exibir se for o dono
-          if (course.status === "arquivado" && !owned) return false;
-        }
-
+        if (professorFilter === "meus" && !owned) return false;
+        if (
+          professorFilter === "rascunhos" &&
+          (!owned || course.status !== "rascunho")
+        )
+          return false;
         return includesSearch(course, search.trim());
       }),
     [courses, professorFilter, search, user?.id],
   );
 
-  const setFilter = (next: "meus" | "rascunhos" | "arquivados" | null) => {
+  const setFilter = (next: "meus" | "rascunhos" | null) => {
     const params = new URLSearchParams(searchParams);
     if (next) params.set("filtro", next);
     else params.delete("filtro");
@@ -75,18 +68,28 @@ export default function CoursesPage() {
       ? "Meus cursos"
       : professorFilter === "rascunhos"
         ? "Rascunhos"
-        : professorFilter === "arquivados"
-          ? "Cursos Arquivados"
-          : "Cursos";
+        : "Cursos";
 
   return (
     <div className="min-h-screen bg-[#f3f4f6] text-slate-950">
       <Navbar user={user} />
       <main>
         <section className="bg-blue-600 text-white">
-          <div className="mx-auto flex max-w-7xl items-center gap-5 px-4 py-7 sm:px-6 lg:px-8">
-            <BookOpen size={34} />
-            <h1 className="text-2xl font-black sm:text-3xl">{title}</h1>
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-4 py-7 pr-16 sm:px-6 sm:pr-16 lg:px-8">
+            <div className="flex items-center gap-5">
+              <BookOpen size={34} />
+              <h1 className="text-2xl font-black sm:text-3xl">{title}</h1>
+            </div>
+            {canCreateCourses(user) && (
+              <button
+                type="button"
+                onClick={() => navigate("/professor/cursos/novo")}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/70 bg-white px-4 py-2.5 text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-50"
+              >
+                <PlusCircle size={19} />
+                Novo curso
+              </button>
+            )}
           </div>
         </section>
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -99,20 +102,10 @@ export default function CoursesPage() {
               <ArrowLeft size={16} />
               Voltar para home
             </button>
-            {canCreateCourses(user) && (
-              <button
-                type="button"
-                onClick={() => navigate("/professor/cursos/novo")}
-                className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
-              >
-                <PlusCircle size={18} />
-                Novo curso
-              </button>
-            )}
           </div>
           {user?.role === "professor" && (
             <div
-              className="mb-6 inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm gap-1"
+              className="mb-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
               aria-label="Filtrar cursos"
             >
               <button
@@ -136,17 +129,11 @@ export default function CoursesPage() {
               >
                 Rascunhos
               </button>
-              <button
-                type="button"
-                onClick={() => setFilter("arquivados")}
-                className={`rounded-lg px-4 py-2 text-sm font-bold ${professorFilter === "arquivados" ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}
-              >
-                Arquivados
-              </button>
             </div>
           )}
           <label className="mb-6 flex max-w-xl items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2">
             <Search size={18} className="text-slate-400" />
+            <span className="sr-only">Buscar cursos</span>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -163,10 +150,10 @@ export default function CoursesPage() {
           {!loading && !error && (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredCourses.map((course) => (
-                <article
+                <Link
                   key={course.id}
-                  onClick={() => navigate(`/courses/${course.id}`)}
-                  className="relative cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                  to={`/courses/${course.id}`}
+                  className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
                 >
                   <div className="h-40 bg-slate-200">
                     {course.url_foto ? (
@@ -186,18 +173,11 @@ export default function CoursesPage() {
                       <p className="text-xs font-bold uppercase text-blue-600">
                         {course.categoria ?? "Curso"}
                       </p>
-                      <div className="flex items-center gap-1.5">
-                        {course.status === "rascunho" && (
-                          <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800">
-                            Rascunho
-                          </span>
-                        )}
-                        {course.status === "arquivado" && (
-                          <span className="rounded-full bg-slate-200 px-2 py-1 text-[11px] font-bold text-slate-700">
-                            Arquivado
-                          </span>
-                        )}
-                      </div>
+                      {course.status === "rascunho" && (
+                        <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800">
+                          Rascunho
+                        </span>
+                      )}
                     </div>
                     <h2 className="mt-1 text-lg font-black text-[#25304a]">
                       {course.nome}
@@ -218,7 +198,7 @@ export default function CoursesPage() {
                         : `${course.carga_horaria} horas`}
                     </p>
                   </div>
-                </article>
+                </Link>
               ))}
             </div>
           )}
@@ -232,9 +212,7 @@ export default function CoursesPage() {
                   ? "Ainda não há cursos cadastrados."
                   : professorFilter === "rascunhos"
                     ? "Você não possui cursos em rascunho."
-                    : professorFilter === "arquivados"
-                      ? "Você não possui cursos arquivados."
-                      : "Ajuste sua busca ou filtro para encontrar outros cursos."}
+                    : "Ajuste sua busca ou filtro para encontrar outros cursos."}
               </p>
             </div>
           )}

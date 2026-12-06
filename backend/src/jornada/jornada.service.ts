@@ -65,28 +65,21 @@ export class JornadaService {
         'O curso ainda não está pronto para matrícula.',
       );
     }
-    const courseHours = course.carga_horaria;
     const lessons = await this.listCourseLessons(courseId);
     if (lessons.length === 0) {
       throw new ConflictException('O curso ainda não possui aulas.');
     }
 
-    const completeImmediately =
-      course.ambiente_teste && process.env.ALLOW_TEST_COURSE_BYPASS === 'true';
-
     try {
       await this.dataSource.transaction(async (manager) => {
-        const completedAt = completeImmediately ? new Date() : null;
         const enrollment = await manager.save(
           manager.create(Matricula, {
             id_usuario: actor.userId,
             id_curso: courseId,
-            progresso: completeImmediately ? 100 : 0,
-            conclusao: completeImmediately,
-            concluido_em: completedAt,
-            ultima_aula_id: completeImmediately
-              ? lessons.at(-1)!.id
-              : lessons[0].id,
+            progresso: 0,
+            conclusao: false,
+            concluido_em: null,
+            ultima_aula_id: lessons[0].id,
             segundos_estudados: 0,
           }),
         );
@@ -100,22 +93,13 @@ export class JornadaService {
               intervalos_assistidos: [],
               duracao_segundos: lesson.duracao_segundos,
               posicao_segundos: 0,
-              percentual: completeImmediately ? 100 : 0,
+              percentual: 0,
               tempo_reproducao_validado_segundos: 0,
-              concluida: completeImmediately,
-              concluida_em: completedAt,
+              concluida: false,
+              concluida_em: null,
             }),
           ),
         );
-        if (completeImmediately) {
-          await this.certificateIssuance.issue(manager, {
-            enrollmentId: enrollment.id,
-            studentName: user.name,
-            courseName: course.nome,
-            courseHours,
-            completedAt: completedAt!,
-          });
-        }
       });
     } catch (error) {
       if (
@@ -334,12 +318,98 @@ export class JornadaService {
             studentName: enrollment.usuario.name,
             courseName: enrollment.curso.nome,
             courseHours: enrollment.curso.carga_horaria ?? 0,
+            templateId: enrollment.curso.certificado_id,
             completedAt: enrollment.concluido_em,
           });
         }
       }
     });
     return this.getJourney(courseId, actor);
+  }
+
+  async completeVideoLesson(
+    courseId: string,
+    lessonId: string,
+    actor: AuthenticatedUser,
+    allowedTypes: AulaTipo[] = [AulaTipo.VIDEO],
+  ) {
+    await this.cursosService.findOne(courseId, actor);
+    await this.dataSource.transaction(async (manager) => {
+      const enrollmentRepository = manager.getRepository(Matricula);
+      const locked = await enrollmentRepository.findOne({
+        where: { id_usuario: actor.userId, id_curso: courseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!locked)
+        throw new ForbiddenException(
+          'Inicie o curso antes de concluir a aula.',
+        );
+      const enrollment = await enrollmentRepository.findOne({
+        where: { id: locked.id },
+        relations: { curso: true, usuario: true, aulas: { aula: true } },
+      });
+      if (!enrollment) throw new NotFoundException('Matrícula não encontrada.');
+      const progress = [...enrollment.aulas].sort(
+        (left, right) => left.ordem_snapshot - right.ordem_snapshot,
+      );
+      const index = progress.findIndex((item) => item.id_aula === lessonId);
+      if (index < 0)
+        throw new NotFoundException('Aula não encontrada na matrícula.');
+      if (index > 0 && !progress[index - 1].concluida) {
+        throw new ForbiddenException('Conclua a aula anterior primeiro.');
+      }
+      const current = progress[index];
+      if (!allowedTypes.includes(current.aula.tipo)) {
+        throw new ConflictException('Tipo de aula incompatível com esta ação.');
+      }
+      if (current.concluida) return;
+      if (current.aula.tipo === AulaTipo.VIDEO && current.aula.youtube_embeddable !== true) {
+        throw new ConflictException('O vídeo está indisponível ou ainda não foi validado.');
+      }
+
+      current.percentual = 100;
+      current.concluida = true;
+      current.concluida_em = new Date();
+      await manager.save(current);
+      enrollment.progresso = Math.round(
+        progress.reduce((total, item) => total + Number(item.percentual), 0) /
+          progress.length,
+      );
+      enrollment.ultima_aula_id =
+        progress.find((item) => !item.concluida)?.id_aula ?? lessonId;
+      const allCompleted = progress.every((item) => item.concluida);
+      if (allCompleted && !enrollment.conclusao) {
+        enrollment.conclusao = true;
+        enrollment.concluido_em = new Date();
+      }
+      await manager.save(enrollment);
+      if (allCompleted && enrollment.concluido_em) {
+        if (
+          !(await manager
+            .getRepository(Certificado)
+            .existsBy({ id_matricula: enrollment.id }))
+        ) {
+          await this.certificateIssuance.issue(manager, {
+            enrollmentId: enrollment.id,
+            studentName: enrollment.usuario.name,
+            courseName: enrollment.curso.nome,
+            courseHours: enrollment.curso.carga_horaria ?? 0,
+            templateId: enrollment.curso.certificado_id,
+            completedAt: enrollment.concluido_em,
+          });
+        }
+      }
+    });
+    return this.getJourney(courseId, actor);
+  }
+
+  async completeMaterialLesson(
+    courseId: string,
+    lessonId: string,
+    actor: AuthenticatedUser,
+  ) {
+    // Reuse the established completion flow and its locking, sequencing, and certificate rules.
+    return this.completeVideoLesson(courseId, lessonId, actor, [AulaTipo.LINK, AulaTipo.IMAGEM]);
   }
 
   private listCourseLessons(courseId: string) {

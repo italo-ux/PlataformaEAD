@@ -21,7 +21,7 @@ import { UpdateAulaDto } from './dto/update-aula.dto';
 import { Matricula } from '../jornada/matricula.entity';
 import { extractYoutubeVideoId } from './youtube-video.util';
 import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
-import { CursoStatus } from './curso.entity';
+import { Curso, CursoStatus } from './curso.entity';
 import { YoutubeVideoValidationService } from './youtube-video-validation.service';
 import { AulaPdf } from './aula-pdf.entity';
 import { parsePdfAttachment } from './pdf-attachment.util';
@@ -44,6 +44,7 @@ export class AulasService {
     actor: AuthenticatedUser,
   ) {
     const curso = await this.cursosService.findManageable(cursoId, actor);
+    this.ensureCourseIsDraft(curso);
     await this.ensureCourseStructureIsEditable(cursoId);
 
     const ordem =
@@ -54,7 +55,7 @@ export class AulasService {
     this.validateContent(tipo, createAulaDto);
     const pdf =
       tipo === AulaTipo.PDF
-        ? parsePdfAttachment(createAulaDto.pdf_arquivo!)
+        ? await parsePdfAttachment(createAulaDto.pdf_arquivo!)
         : null;
     if (tipo === AulaTipo.VIDEO) {
       const duration = createAulaDto.duracao_segundos!;
@@ -81,7 +82,10 @@ export class AulasService {
         manager.create(Aula, {
           ...lessonInput,
           tipo,
-          url_video: null,
+          url_video:
+            tipo === AulaTipo.LINK || tipo === AulaTipo.IMAGEM
+              ? createAulaDto.url_video
+              : null,
           ordem,
           curso,
           id_instrutor: curso.id_instrutor,
@@ -122,7 +126,8 @@ export class AulasService {
     lessonIds: string[],
     actor: AuthenticatedUser,
   ) {
-    await this.cursosService.findManageable(cursoId, actor);
+    const curso = await this.cursosService.findManageable(cursoId, actor);
+    this.ensureCourseIsDraft(curso);
     await this.ensureCourseStructureIsEditable(cursoId);
     const lessons = await this.aulasRepository.find({
       where: { curso: { id: cursoId } },
@@ -156,7 +161,7 @@ export class AulasService {
   }
 
   async getPdf(cursoId: string, aulaId: string, actor: AuthenticatedUser) {
-    if (actor.role === UserRole.ALUNO) {
+    if (actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO) {
       await this.cursosService.findOne(cursoId, actor);
       const enrollment = await this.matriculasRepository.findOne({
         where: { id_usuario: actor.userId, id_curso: cursoId },
@@ -197,7 +202,8 @@ export class AulasService {
     updateAulaDto: UpdateAulaDto,
     actor: AuthenticatedUser,
   ) {
-    await this.cursosService.findManageable(cursoId, actor);
+    const curso = await this.cursosService.findManageable(cursoId, actor);
+    this.ensureCourseIsDraft(curso);
     await this.ensureCourseStructureIsEditable(cursoId);
     const aula = await this.findOne(cursoId, aulaId);
     const tipo = updateAulaDto.tipo ?? aula.tipo ?? AulaTipo.VIDEO;
@@ -241,7 +247,7 @@ export class AulasService {
       throw new BadRequestException('Anexe um PDF para esta aula.');
     }
     const pdf = updateAulaDto.pdf_arquivo
-      ? parsePdfAttachment(updateAulaDto.pdf_arquivo)
+      ? await parsePdfAttachment(updateAulaDto.pdf_arquivo)
       : null;
     const duration = updateAulaDto.duracao_segundos ?? aula.duracao_segundos;
     const videoId =
@@ -282,7 +288,9 @@ export class AulasService {
           url_video:
             tipo === AulaTipo.VIDEO
               ? (lessonInput.url_video ?? aula.url_video)
-              : null,
+              : tipo === AulaTipo.LINK || tipo === AulaTipo.IMAGEM
+                ? (lessonInput.url_video ?? aula.url_video)
+                : null,
           youtube_video_id: videoId,
           duracao_segundos: tipo === AulaTipo.VIDEO ? duration : null,
           duracao_minutos:
@@ -317,7 +325,8 @@ export class AulasService {
   }
 
   async remove(cursoId: string, aulaId: string, actor: AuthenticatedUser) {
-    await this.cursosService.findManageable(cursoId, actor);
+    const curso = await this.cursosService.findManageable(cursoId, actor);
+    this.ensureCourseIsDraft(curso);
     await this.ensureCourseStructureIsEditable(cursoId);
     const aula = await this.findOne(cursoId, aulaId);
     await this.aulasRepository.remove(aula);
@@ -358,6 +367,12 @@ export class AulasService {
     aula.youtube_proxima_validacao_em =
       this.youtubeValidation!.nextValidationAt(aula.youtube_validado_em);
     return this.aulasRepository.save(aula);
+  }
+
+  private ensureCourseIsDraft(course: Curso) {
+    if (course.status !== CursoStatus.RASCUNHO) {
+      throw new ConflictException('Cursos publicados não podem ser editados. Se um vídeo estiver indisponível, altere somente a URL pelo modo de reparo.');
+    }
   }
 
   private async ensureCourseStructureIsEditable(courseId: string) {
@@ -414,6 +429,20 @@ export class AulasService {
       }
       return;
     }
+    if (tipo === AulaTipo.LINK || tipo === AulaTipo.IMAGEM) {
+      if (!input.url_video || input.duracao_segundos || input.questionario) {
+        throw new BadRequestException(
+          `A aula do tipo ${tipo} exige uma URL e não aceita conteúdo de vídeo ou questionário.`,
+        );
+      }
+      try {
+        const url = new URL(input.url_video);
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+      } catch {
+        throw new BadRequestException('Informe uma URL HTTP ou HTTPS válida.');
+      }
+      return;
+    }
     if (tipo !== AulaTipo.QUESTIONARIO || !input.questionario) {
       throw new BadRequestException(
         'O tipo de conteúdo informado ainda não está disponível.',
@@ -442,7 +471,7 @@ export class AulasService {
       manager.create(Questionario, {
         id_aula: aula.id,
         nota_minima: QUIZ_PASS_PERCENTAGE,
-        max_tentativas: input.max_tentativas ?? null,
+        max_tentativas: null,
         pontos_base: input.pontos_base ?? 0,
       }),
     );

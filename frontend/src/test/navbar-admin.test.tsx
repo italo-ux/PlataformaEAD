@@ -58,14 +58,13 @@ describe("Administrator navigation", () => {
     expect(items).toEqual([
       "HOME",
       "CURSOS",
-      "Adicionar curso",
       "FEEDBACKS",
       "QUEM SOMOS",
     ]);
     expect(
       screen.getByRole("link", { name: "Estatísticas" }).getAttribute("href"),
     ).toBe("/admin/estatisticas");
-    expect(screen.getByText("Adicionar curso")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Adicionar curso" })).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Certificados" }).getAttribute("href"),
     ).toBe("/certificados");

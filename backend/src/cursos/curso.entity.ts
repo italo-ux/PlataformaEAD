@@ -31,6 +31,12 @@ export class Curso {
   @Column({ type: 'integer', nullable: true })
   carga_horaria!: number | null;
 
+  @Column({ type: 'integer', nullable: true })
+  disponibilidade_dias!: number | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  certificado_id!: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   categoria!: string | null;
 

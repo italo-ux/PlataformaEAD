@@ -14,6 +14,7 @@ import CourseTrackComparison from "../components/dashboard/CourseTrackComparison
 import LearningFunnel from "../components/dashboard/LearningFunnel";
 import CertificatesOverTime from "../components/dashboard/CertificatesOverTime";
 import GlobalFilters from "../components/dashboard/GlobalFilters";
+import AdminRanking from "../components/dashboard/AdminRanking";
 
 export default function AdminDashboard() {
   const { user } = useAuth();
@@ -227,6 +228,8 @@ export default function AdminDashboard() {
             </button>
           </div>
         )}
+
+        <AdminRanking />
 
         <GlobalFilters
           filters={filters}

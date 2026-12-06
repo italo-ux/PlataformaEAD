@@ -108,7 +108,7 @@ export interface QuizResult {
   percentual: number;
   aprovado: boolean;
   pontos_obtidos: number;
-  tentativas_restantes: number;
+  tentativas_restantes: number | null;
   gabarito_disponivel: boolean;
   respostas: Array<{
     pergunta_id: string;
@@ -174,7 +174,7 @@ const journeyService = {
     }).then(read<QuizResult>),
   getQuizResult: (courseId: string, lessonId: string) =>
     apiFetch(`/cursos/${courseId}/aulas/${lessonId}/questionario/tentativas`)
-      .then(read<QuizResult | null>),
+      .then((response) => response.status === 204 ? null : read<QuizResult>(response)),
   getLessonPdf: async (courseId: string, lessonId: string) => {
     const response = await apiFetch(`/cursos/${courseId}/aulas/${lessonId}/pdf`);
     if (!response.ok) await read<never>(response);
@@ -182,6 +182,14 @@ const journeyService = {
   },
   completePdfLesson: (courseId: string, lessonId: string) =>
     apiFetch(`/cursos/${courseId}/aulas/${lessonId}/pdf/concluir`, {
+      method: "POST",
+    }).then(read<CourseJourney>),
+  completeVideoLesson: (courseId: string, lessonId: string) =>
+    apiFetch(`/cursos/${courseId}/aulas/${lessonId}/video/concluir`, {
+      method: "POST",
+    }).then(read<CourseJourney>),
+  completeMaterialLesson: (courseId: string, lessonId: string) =>
+    apiFetch(`/cursos/${courseId}/aulas/${lessonId}/material/concluir`, {
       method: "POST",
     }).then(read<CourseJourney>),
   validateVideo: (courseId: string, lessonId: string) =>

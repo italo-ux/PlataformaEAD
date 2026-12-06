@@ -6,29 +6,30 @@ export interface Curso {
   descricao: string | null;
   url_foto: string | null;
   carga_horaria: number | null;
+  disponibilidade_dias?: number | null;
   categoria: string | null;
   nivel: string | null;
-  ambiente_teste: boolean;
   id_instrutor: string;
   status: "rascunho" | "publicado" | "arquivado";
+  publico_alvo?: string | null;
   certificado_id?: string | null;
   publicado_em?: string | null;
   conteudo_indisponivel?: boolean;
   validacao_pendente?: boolean;
   status_conteudo?: "disponivel" | "indisponivel" | "validacao_pendente";
   videos_indisponiveis?: Array<{ id: string; titulo: string }>;
-  publico_alvo?: string | null;
 }
 
 export interface CursoInput {
-  nome?: string;
+  nome: string;
   descricao?: string;
   url_foto?: string;
   carga_horaria?: number;
-  categoria?: string;
-  ambiente_teste?: boolean;
-  certificado_id?: string; 
+  disponibilidade_dias?: number | null;
   publico_alvo?: string;
+  certificado_id?: string | null;
+  categoria?: string;
+  nivel?: string;
 }
 
 export interface Aula {
@@ -74,15 +75,12 @@ export interface Questionario {
 
 export interface AulaInput {
   titulo: string;
-  descricao?: string | null;
-  tipo: AulaTipo;
-  url_video?: string | null;
-  duracao_segundos?: number | null;
-  questionario?: Questionario | null;
-  pdf_arquivo?: {
-    nome_arquivo: string;
-    dados_base64: string;
-  } | null;
+  descricao?: string;
+  tipo?: AulaTipo;
+  url_video?: string;
+  duracao_segundos?: number;
+  questionario?: Questionario;
+  pdf_arquivo?: { nome_arquivo: string; dados_base64: string };
 }
 
 function getErrorMessage(data: unknown, fallback: string) {
