@@ -1,5 +1,4 @@
 import {
-  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -37,6 +36,13 @@ export class CreateCursoDto {
   carga_horaria?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(36500)
+  disponibilidade_dias?: number | null;
+
+  @IsOptional()
   @IsString()
   @MaxLength(255)
   categoria?: string;
@@ -46,7 +52,4 @@ export class CreateCursoDto {
   @MaxLength(100)
   nivel?: string;
 
-  @IsOptional()
-  @IsBoolean()
-  ambiente_teste?: boolean;
 }

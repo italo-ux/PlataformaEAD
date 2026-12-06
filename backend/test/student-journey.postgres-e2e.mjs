@@ -30,7 +30,6 @@ const admin = new Client({
 });
 const previousDatabase = process.env.DB_NAME;
 const previousSecret = process.env.JWT_SECRET;
-const previousTestCourseBypass = process.env.ALLOW_TEST_COURSE_BYPASS;
 let databaseCreated = false;
 let app;
 let frontend;
@@ -203,7 +202,6 @@ try {
 
     process.env.DB_NAME = testDatabaseName;
     process.env.JWT_SECRET = 'student-journey-postgres-e2e-secret';
-    process.env.ALLOW_TEST_COURSE_BYPASS = 'true';
     const loaded = await import('../dist/app.module.js');
     const AppModule = loaded.AppModule ?? loaded.default?.AppModule;
     app = await NestFactory.create(AppModule, { logger: ['error'] });
@@ -427,7 +425,9 @@ try {
       heartbeat(orderedLessons[0].id, firstSession.id, 1, 9, 'ended'),
       200,
     );
-    assert.equal(firstCompleted.aula.concluida, true);
+    assert.equal(firstCompleted.aula.concluida, false);
+    await expectJson(baseUrl, lessonRoute(orderedLessons[0].id) + '/video/concluir',
+      { method: 'POST', headers: authorization }, 201);
     const afterFirst = await expectJson(
       baseUrl,
       '/cursos/' + course.rows[0].id + '/jornada',
@@ -480,7 +480,9 @@ try {
         200,
       ),
     ]);
-    assert(finalRequests.some((item) => item.matricula.conclusao));
+    assert(finalRequests.every((item) => !item.matricula.conclusao));
+    await expectJson(baseUrl, lessonRoute(orderedLessons[1].id) + '/video/concluir',
+      { method: 'POST', headers: authorization }, 201);
     const completed = await expectJson(
       baseUrl,
       '/cursos/' + course.rows[0].id + '/jornada',
@@ -521,13 +523,13 @@ try {
       { method: 'POST', headers: authorization },
       201,
     );
-    assert.equal(quickCompletion.matricula.progresso, 100);
-    assert.equal(quickCompletion.matricula.conclusao, true);
-    assert.equal(quickCompletion.matricula.segundos_estudados, 0);
-    assert(
-      quickCompletion.aulas.every((lesson) => lesson.status === 'concluida'),
-    );
-    assert(quickCompletion.certificado);
+    assert.equal(quickCompletion.matricula.progresso, 0);
+    assert.equal(quickCompletion.matricula.conclusao, false);
+    assert.equal(quickCompletion.certificado, null);
+    const completedQuickCourse = await expectJson(baseUrl,
+      '/cursos/' + testCourse.rows[0].id + '/aulas/' + quickCompletion.aulas[0].id + '/video/concluir',
+      { method: 'POST', headers: authorization }, 201);
+    assert(completedQuickCourse.certificado);
 
     const updatedCertificateCount = await database.query(
       'SELECT COUNT(*)::int AS count FROM certificados',
@@ -722,8 +724,12 @@ try {
     const snapshotEnrollment = await expectJson(baseUrl, '/cursos/' + snapshotCourse.rows[0].id + '/matricula', {
       method: 'POST', headers: secondHeaders,
     }, 201);
-    assert(snapshotEnrollment.certificado);
-    const snapshotId = snapshotEnrollment.certificado.id;
+    assert.equal(snapshotEnrollment.certificado, null);
+    const snapshotCompleted = await expectJson(baseUrl,
+      '/cursos/' + snapshotCourse.rows[0].id + '/aulas/' + snapshotEnrollment.aulas[0].id + '/video/concluir',
+      { method: 'POST', headers: secondHeaders }, 201);
+    assert(snapshotCompleted.certificado);
+    const snapshotId = snapshotCompleted.certificado.id;
     const beforeSnapshot = await database.query('SELECT modelo_snapshot FROM certificados WHERE id = $1', [snapshotId]);
     const beforeImages = await database.query('SELECT png_data FROM certificado_imagens_snapshot WHERE id_certificado = $1', [snapshotId]);
     assert.equal(beforeSnapshot.rows[0].modelo_snapshot.title, 'Título original');
@@ -754,7 +760,7 @@ try {
       process.env.NODE_ENV = previousNodeEnv;
     }
     console.log(
-      'Projeto executado: jornada, questionários, curso de teste, certificados, PDF e dashboard administrativo validados.',
+      'Projeto executado: jornada, questionários, matrículas, certificados, PDF e dashboard administrativo validados.',
     );
   } finally {
     if (frontend && frontend.exitCode === null) {
@@ -773,11 +779,6 @@ try {
   else process.env.DB_NAME = previousDatabase;
   if (previousSecret === undefined) delete process.env.JWT_SECRET;
   else process.env.JWT_SECRET = previousSecret;
-  if (previousTestCourseBypass === undefined) {
-    delete process.env.ALLOW_TEST_COURSE_BYPASS;
-  } else {
-    process.env.ALLOW_TEST_COURSE_BYPASS = previousTestCourseBypass;
-  }
   if (databaseCreated) {
     await admin.query(
       'DROP DATABASE IF EXISTS ' + quotedDatabase + ' WITH (FORCE)',

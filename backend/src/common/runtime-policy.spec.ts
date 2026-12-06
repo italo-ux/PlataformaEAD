@@ -1,6 +1,5 @@
 import {
   databaseTlsConfig,
-  isTestCourseBypassEnabled,
   schemaSynchronizationEnabled,
 } from './runtime-policy';
 
@@ -26,19 +25,4 @@ describe('runtime safety policy', () => {
     ).toThrow('DB_SYNCHRONIZE deve ser false');
   });
 
-  it('never enables test-course completion in production', () => {
-    expect(
-      isTestCourseBypassEnabled({
-        NODE_ENV: 'production',
-        ALLOW_TEST_COURSE_BYPASS: 'true',
-      }),
-    ).toBe(false);
-    expect(
-      isTestCourseBypassEnabled({
-        NODE_ENV: 'test',
-        ALLOW_TEST_COURSE_BYPASS: 'true',
-      }),
-    ).toBe(true);
-    expect(isTestCourseBypassEnabled({ NODE_ENV: 'test' })).toBe(false);
-  });
 });

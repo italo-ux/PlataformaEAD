@@ -5,7 +5,7 @@ import LoginForm from "../components/forms/LoginForm";
 import type { User, UserRole } from "../data/userMock";
 
 function getPostLoginPath(role: UserRole) {
-  if (role === "admin") return "/perfil";
+  if (role === "admin") return "/admin/estatisticas";
   if (role === "professor") return "/professor/cursos/novo";
   return "/home";
 }
@@ -31,7 +31,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <Navbar user={null} hideLoginLink />
+      <Navbar user={null} />
       <LoginForm
         onSwitchToRegister={() => navigate("/register")}
         onSuccess={handleSuccess}

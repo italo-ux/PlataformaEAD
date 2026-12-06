@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS cursos (
     descricao TEXT,
     url_foto VARCHAR(255),
     carga_horaria INTEGER,
+    disponibilidade_dias INTEGER CHECK (disponibilidade_dias BETWEEN 1 AND 36500),
     categoria VARCHAR(255),
     nivel VARCHAR(100),
     cor_fundo VARCHAR(7) NOT NULL DEFAULT '#3f5fd8',

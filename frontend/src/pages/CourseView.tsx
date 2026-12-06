@@ -295,11 +295,6 @@ export default function CourseView() {
                           Pré-visualização
                         </span>
                       )}
-                      {course.ambiente_teste && (
-                        <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800 ring-1 ring-violet-200">
-                          Ambiente de teste
-                        </span>
-                      )}
                     </div>
 
                     <h1 className="mt-6 text-3xl font-black leading-tight tracking-tight text-[#172033] sm:text-4xl">
@@ -319,9 +314,7 @@ export default function CourseView() {
                         >
                           {starting
                             ? "Processando..."
-                            : course.ambiente_teste
-                              ? "Concluir curso de teste"
-                              : "Matricule-se"}
+                            : "Matricule-se"}
                         </button>
                       )}
                       {canManage && (

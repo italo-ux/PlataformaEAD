@@ -16,7 +16,6 @@ import { YoutubeVideoValidationService } from './youtube-video-validation.servic
 import { CertificateIssuanceService } from '../certificados/certificate-issuance.service';
 
 describe('CursosService', () => {
-  const previousTestCourseBypass = process.env.ALLOW_TEST_COURSE_BYPASS;
   const owner: AuthenticatedUser = {
     userId: '11111111-1111-4111-8111-111111111111',
     email: 'professor@example.com',
@@ -43,6 +42,7 @@ describe('CursosService', () => {
     descricao: 'Fundamentos',
     url_foto: null,
     carga_horaria: 12,
+    disponibilidade_dias: null,
     categoria: 'Tecnologia',
     nivel: 'Iniciante',
     ambiente_teste: false,
@@ -105,7 +105,6 @@ describe('CursosService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.ALLOW_TEST_COURSE_BYPASS = 'false';
     enrollmentsRepository.existsBy.mockResolvedValue(false);
     youtubeValidation.validateVideo.mockResolvedValue(true);
     youtubeValidation.getCachedAvailability.mockResolvedValue(new Map());
@@ -114,12 +113,16 @@ describe('CursosService', () => {
     );
   });
 
-  afterAll(() => {
-    if (previousTestCourseBypass === undefined) {
-      delete process.env.ALLOW_TEST_COURSE_BYPASS;
-    } else {
-      process.env.ALLOW_TEST_COURSE_BYPASS = previousTestCourseBypass;
-    }
+  it('restringe o acesso dos alunos ao fim do prazo de publicação', async () => {
+    const now = Date.now();
+    const expired = { ...course(), status: CursoStatus.PUBLICADO, disponibilidade_dias: 1, publicado_em: new Date(now - 86400000) };
+    const active = { ...expired, id: 'active', publicado_em: new Date(now - 1000) };
+    const unlimited = { ...expired, id: 'unlimited', disponibilidade_dias: null };
+    repository.find.mockResolvedValue([expired, active, unlimited]);
+    repository.findOneBy.mockResolvedValue(expired);
+    expect((await service.findAll(student)).map((item) => item.id)).toEqual(['active', 'unlimited']);
+    await expect(service.findOne(expired.id, student)).rejects.toThrow(NotFoundException);
+    await expect(service.findOne(expired.id, owner)).resolves.toMatchObject({ id: expired.id });
   });
 
   it('cria o curso atribuindo o usuário autenticado como proprietário', async () => {
@@ -134,47 +137,6 @@ describe('CursosService', () => {
       nome: createdCourse.nome,
       id_instrutor: owner.userId,
     });
-  });
-
-  it('só permite criar um curso de teste quando o bypass está habilitado', async () => {
-    expect(() =>
-      service.create({ nome: 'Curso rápido', ambiente_teste: true }, owner),
-    ).toThrow(ForbiddenException);
-
-    process.env.ALLOW_TEST_COURSE_BYPASS = 'true';
-    const createdCourse = { ...course(), ambiente_teste: true };
-    repository.create.mockReturnValue(createdCourse);
-    repository.save.mockResolvedValue(createdCourse);
-
-    await expect(
-      service.create({ nome: createdCourse.nome, ambiente_teste: true }, owner),
-    ).resolves.toEqual(createdCourse);
-  });
-
-  it('rejeita a criação de curso de teste em produção mesmo com o bypass configurado', () => {
-    const previousNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    process.env.ALLOW_TEST_COURSE_BYPASS = 'true';
-    try {
-      expect(() =>
-        service.create({ nome: 'Curso rápido', ambiente_teste: true }, owner),
-      ).toThrow(ForbiddenException);
-      expect(repository.save).not.toHaveBeenCalled();
-    } finally {
-      process.env.NODE_ENV = previousNodeEnv;
-    }
-  });
-
-  it('não altera o modo de teste depois que houver matrícula', async () => {
-    const existingCourse = course();
-    repository.findOneBy.mockResolvedValue(existingCourse);
-    enrollmentsRepository.existsBy.mockResolvedValue(true);
-    process.env.ALLOW_TEST_COURSE_BYPASS = 'true';
-
-    await expect(
-      service.update(existingCourse.id, { ambiente_teste: true }, owner),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(repository.save).not.toHaveBeenCalled();
   });
 
   it('permite que o proprietário atualize e remova o curso', async () => {

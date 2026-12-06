@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it("permite abrir um curso pelo teclado e identifica a busca", async () => {
   vi.spyOn(courseService, "listCourses").mockResolvedValue([{
     id: "course-id", nome: "Curso acessível", descricao: null, url_foto: null,
-    carga_horaria: 1, categoria: null, nivel: null, ambiente_teste: false,
+    carga_horaria: 1, categoria: null, nivel: null,
     id_instrutor: "professor", status: "publicado",
   }]);
   render(<MemoryRouter initialEntries={["/courses"]}><Routes>

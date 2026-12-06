@@ -32,7 +32,7 @@ createdb plataforma_ead
 
 ### 2️⃣ Escolher o caminho de instalação
 
-Para um banco vazio, prefira aplicar as migrations 1 a 17 na sequência abaixo.
+Para um banco vazio, prefira aplicar as migrations 1 a 18 na sequência abaixo.
 Como alternativa, `schema.sql` cria o esquema consolidado em um banco vazio:
 
 ```bash
@@ -41,8 +41,8 @@ psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/schema.sql
 
 Escolha apenas um desses caminhos para a instalação inicial. Para atualizar um
 banco existente, identifique quais migrations já foram aplicadas e execute
-somente as pendentes, em ordem numérica, até a 17. Por exemplo, um banco
-atualizado até a 9 precisa das migrations 10, 11, 12, 13, 14, 15, 16 e 17.
+somente as pendentes, em ordem numérica, até a 18. Por exemplo, um banco
+atualizado até a 9 precisa das migrations 10, 11, 12, 13, 14, 15, 16, 17 e 18.
 
 Os scripts são executados manualmente, sem um registro automático de versões
 aplicadas. Registre cada aplicação no controle de implantação e confira o schema
@@ -71,6 +71,7 @@ psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/15_certificate_templates.sql
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/16_youtube_validation_schedule.sql
 psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/17_lesson_pdf_attachments.sql
+psql -v ON_ERROR_STOP=1 -U seu_usuario -d plataforma_ead -f database/migrations/18_course_availability_duration.sql
 ```
 
 > Use somente os scripts desta versão: a migração 3 histórica era destrutiva.
@@ -95,7 +96,7 @@ A migration 17 guarda PDFs de aula em tabela separada, com exclusão em cascata
 quando a aula é removida. O arquivo tem limite de 6 MiB; somente metadados são
 carregados nas consultas comuns de aulas e cursos.
 
-Em instalações Supabase, após aplicar as migrations até a 17, execute também
+Em instalações Supabase, após aplicar as migrations até a 18, execute também
 `database/supabase-rls.sql` com uma role administrativa. O script é idempotente
 e cobre inclusive PDFs, modelos de certificado e imagens de assinatura. A role
 `plataformaead_app` e seus grants mínimos devem existir antes da execução; a

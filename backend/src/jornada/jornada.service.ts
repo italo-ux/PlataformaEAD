@@ -7,7 +7,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { AuthenticatedUser } from '../auth/authenticated-user.interface';
-import { isTestCourseBypassEnabled } from '../common/runtime-policy';
 import { UserRole } from '../auth/user-role.enum';
 import { User } from '../auth/user.entity';
 import { Certificado } from '../certificados/certificado.entity';
@@ -56,28 +55,21 @@ export class JornadaService {
         'O curso ainda não está pronto para matrícula.',
       );
     }
-    const courseHours = course.carga_horaria;
     const lessons = await this.listCourseLessons(courseId);
     if (lessons.length === 0) {
       throw new ConflictException('O curso ainda não possui aulas.');
     }
 
-    const completeImmediately =
-      course.ambiente_teste && isTestCourseBypassEnabled();
-
     try {
       await this.dataSource.transaction(async (manager) => {
-        const completedAt = completeImmediately ? new Date() : null;
         const enrollment = await manager.save(
           manager.create(Matricula, {
             id_usuario: actor.userId,
             id_curso: courseId,
-            progresso: completeImmediately ? 100 : 0,
-            conclusao: completeImmediately,
-            concluido_em: completedAt,
-            ultima_aula_id: completeImmediately
-              ? lessons.at(-1)!.id
-              : lessons[0].id,
+            progresso: 0,
+            conclusao: false,
+            concluido_em: null,
+            ultima_aula_id: lessons[0].id,
             segundos_estudados: 0,
           }),
         );
@@ -91,22 +83,13 @@ export class JornadaService {
               intervalos_assistidos: [],
               duracao_segundos: lesson.duracao_segundos,
               posicao_segundos: 0,
-              percentual: completeImmediately ? 100 : 0,
+              percentual: 0,
               tempo_reproducao_validado_segundos: 0,
-              concluida: completeImmediately,
-              concluida_em: completedAt,
+              concluida: false,
+              concluida_em: null,
             }),
           ),
         );
-        if (completeImmediately) {
-          await this.certificateIssuance.issue(manager, {
-            enrollmentId: enrollment.id,
-            studentName: user.name,
-            courseName: course.nome,
-            courseHours,
-            completedAt: completedAt!,
-          });
-        }
       });
     } catch (error) {
       if (

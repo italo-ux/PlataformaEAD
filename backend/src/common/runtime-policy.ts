@@ -9,14 +9,6 @@ export function schemaSynchronizationEnabled(
   return false;
 }
 
-export function isTestCourseBypassEnabled(
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  return (
-    env.NODE_ENV !== 'production' && env.ALLOW_TEST_COURSE_BYPASS === 'true'
-  );
-}
-
 export function databaseTlsConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): false | { rejectUnauthorized: true; ca?: string } {

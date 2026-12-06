@@ -6,9 +6,9 @@ export interface Curso {
   descricao: string | null;
   url_foto: string | null;
   carga_horaria: number | null;
+  disponibilidade_dias?: number | null;
   categoria: string | null;
   nivel: string | null;
-  ambiente_teste: boolean;
   id_instrutor: string;
   status: "rascunho" | "publicado";
   publicado_em?: string | null;
@@ -23,9 +23,9 @@ export interface CursoInput {
   descricao?: string;
   url_foto?: string;
   carga_horaria?: number;
+  disponibilidade_dias?: number | null;
   categoria?: string;
   nivel?: string;
-  ambiente_teste?: boolean;
 }
 
 export interface Aula {

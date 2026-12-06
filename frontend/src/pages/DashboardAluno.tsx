@@ -8,7 +8,6 @@ import {
   Download,
   Trophy,
   Award,
-  BarChart2,
 } from "lucide-react";
 import Footer from "../components/Footer/Footer";
 import Navbar from "../components/Navbar/Navbar";
@@ -19,8 +18,6 @@ import journeyService, {
   type EnrollmentSummary,
 } from "../services/journeyService";
 import { AchievementsTab } from "../components/studentDashboard/AchievementsTab";
-import { RankingTab } from "../components/studentDashboard/RankingTab";
-import { studentDashboardUsesDemoData } from "../services/studentDashboardService";
 
 function formatStudyTime(totalSeconds: number) {
   const totalMinutes = Math.floor(totalSeconds / 60);
@@ -31,7 +28,7 @@ function formatStudyTime(totalSeconds: number) {
     : `${minutes}m`;
 }
 
-type ActiveTab = "cursos" | "conquistas" | "ranking" | "certificados";
+type ActiveTab = "cursos" | "conquistas" | "certificados";
 
 export default function DashboardAluno() {
   const navigate = useNavigate();
@@ -40,8 +37,7 @@ export default function DashboardAluno() {
   const requestedTab = searchParams.get("aba");
   const activeTab: ActiveTab =
     requestedTab === "certificados" ||
-    requestedTab === "conquistas" ||
-    requestedTab === "ranking"
+    requestedTab === "conquistas"
       ? requestedTab
       : "cursos";
   const setActiveTab = (tab: ActiveTab) => {
@@ -122,7 +118,6 @@ export default function DashboardAluno() {
   const tabButtons = [
     { id: "cursos", label: "Cursos", icon: BookOpen },
     { id: "conquistas", label: "Conquistas", icon: Award },
-    { id: "ranking", label: "Ranking", icon: BarChart2 },
     { id: "certificados", label: "Certificados", icon: Trophy },
   ] as const;
 
@@ -203,13 +198,6 @@ export default function DashboardAluno() {
           </div>
         </nav>
 
-        {studentDashboardUsesDemoData &&
-          (activeTab === "conquistas" || activeTab === "ranking") && (
-            <p role="note" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
-              Dados demonstrativos: esta aba ainda não reflete o progresso real dos alunos.
-            </p>
-          )}
-
         {loading && (activeTab === "cursos" || activeTab === "certificados") ? (
           <p className="py-12 text-center text-slate-600">Carregando dados da jornada...</p>
         ) : activeTab === "cursos" ? (
@@ -285,8 +273,6 @@ export default function DashboardAluno() {
           </section>
         ) : activeTab === "conquistas" ? (
           <AchievementsTab />
-        ) : activeTab === "ranking" ? (
-          <RankingTab user={user} />
         ) : (
           <section className="mt-6 space-y-4">
             {certificates.length === 0 ? (

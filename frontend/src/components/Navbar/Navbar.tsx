@@ -605,7 +605,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
               </NavLink>
             ))}
           </div>
-          <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
             {!hideLoginLink && (
               <Link
                 to="/login"

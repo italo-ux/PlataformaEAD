@@ -31,8 +31,8 @@ interface CourseFormState {
   descricao: string;
   url_foto: string;
   carga_horaria: string;
+  disponibilidade_dias: string;
   categoria: string;
-  ambiente_teste: boolean;
 }
 
 const initialForm: CourseFormState = {
@@ -40,8 +40,8 @@ const initialForm: CourseFormState = {
   descricao: "",
   url_foto: "",
   carga_horaria: "",
+  disponibilidade_dias: "",
   categoria: "",
-  ambiente_teste: false,
 };
 
 const fieldClass =
@@ -68,9 +68,6 @@ export default function ProfessorCourseCreatePage() {
   const [publishing, setPublishing] = useState(false);
   const [unavailableVideos, setUnavailableVideos] = useState<Array<{ id: string; titulo: string }>>([]);
   const [validationPending, setValidationPending] = useState(false);
-  const testCourseOptionEnabled =
-    import.meta.env.MODE === "test" ||
-    import.meta.env.VITE_ENABLE_TEST_COURSES === "true";
 
   useEffect(() => {
     if (searchParams.get("created") === "1") {
@@ -93,8 +90,8 @@ export default function ProfessorCourseCreatePage() {
           descricao: course.descricao ?? "",
           url_foto: course.url_foto ?? "",
           carga_horaria: course.carga_horaria?.toString() ?? "",
+          disponibilidade_dias: course.disponibilidade_dias?.toString() ?? "",
           categoria: course.categoria ?? "",
-          ambiente_teste: course.ambiente_teste,
         });
         setCourseStatus(course.status);
         setUnavailableVideos(course.videos_indisponiveis ?? []);
@@ -178,7 +175,7 @@ export default function ProfessorCourseCreatePage() {
 
     const payload: CursoInput = {
       nome: form.nome.trim(),
-      ambiente_teste: form.ambiente_teste,
+      disponibilidade_dias: form.disponibilidade_dias ? Number(form.disponibilidade_dias) : null,
     };
     if (form.descricao.trim()) payload.descricao = form.descricao.trim();
     if (form.url_foto.trim()) payload.url_foto = form.url_foto.trim();
@@ -379,6 +376,11 @@ export default function ProfessorCourseCreatePage() {
                   className={`${fieldClass} mt-2`}
                 />
               </label>
+              <label className="text-sm font-bold text-[#25304a]">
+                Disponibilidade na plataforma (dias)
+                <input name="disponibilidade_dias" type="number" min="1" max="36500" step="1" value={form.disponibilidade_dias} onChange={handleChange} className={`${fieldClass} mt-2`} />
+                <span className="mt-2 block font-normal text-slate-600">Contados a partir da publicação. Deixe em branco para manter o curso disponível sem prazo.</span>
+              </label>
               <div className="sm:col-span-2">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-[#25304a]">Categoria</span>
@@ -421,27 +423,6 @@ export default function ProfessorCourseCreatePage() {
               </div>
             </div>
             </fieldset>
-
-            {testCourseOptionEnabled && (
-              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                <input
-                  name="ambiente_teste"
-                  type="checkbox"
-                  checked={form.ambiente_teste}
-                  onChange={handleChange}
-                  disabled={courseLocked}
-                  className="mt-1 h-4 w-4 rounded border-amber-400 text-amber-600 disabled:cursor-not-allowed"
-                />
-                <span>
-                  <span className="block font-black">Ambiente de teste</span>
-                  <span className="mt-1 block leading-5 text-amber-800">
-                    Ao iniciar este curso, o aluno conclui todas as aulas e
-                    recebe o certificado imediatamente. Use somente com dados de
-                    teste.
-                  </span>
-                </span>
-              </label>
-            )}
 
             <div className="mt-8 flex justify-end gap-3">
               <button

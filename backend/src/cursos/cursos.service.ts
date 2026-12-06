@@ -7,7 +7,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { AuthenticatedUser } from '../auth/authenticated-user.interface';
-import { isTestCourseBypassEnabled } from '../common/runtime-policy';
 import { UserRole } from '../auth/user-role.enum';
 import { Matricula } from '../jornada/matricula.entity';
 import { ProgressoAula } from '../jornada/progresso-aula.entity';
@@ -51,7 +50,6 @@ export class CursosService {
   ) {}
 
   create(createCursoDto: CreateCursoDto, actor: AuthenticatedUser) {
-    this.assertTestCourseModeAllowed(createCursoDto.ambiente_teste);
     const curso = this.cursosRepository.create({
       ...createCursoDto,
       id_instrutor: actor.userId,
@@ -133,6 +131,9 @@ export class CursosService {
 
   async publish(id: string, actor: AuthenticatedUser) {
     const curso = await this.findManageable(id, actor);
+    if (curso.status === CursoStatus.PUBLICADO) {
+      throw new ConflictException('O curso já está publicado.');
+    }
     const lessons = await this.aulasRepository.find({
       where: { curso: { id } },
       relations: {
@@ -222,6 +223,9 @@ export class CursosService {
         .where('curso.id = :id', { id })
         .getOne();
       if (!lockedCourse) throw new NotFoundException('Curso não encontrado');
+      if (lockedCourse.status === CursoStatus.PUBLICADO) {
+        throw new ConflictException('O curso já está publicado.');
+      }
 
       const lessonRepository = manager.getRepository(Aula);
       for (const { lesson, videoId } of preparedLessons) {
@@ -324,17 +328,6 @@ export class CursosService {
         'Cursos publicados não podem ser editados. Corrija somente URLs de vídeos indisponíveis.',
       );
     }
-    if (
-      updateCursoDto.ambiente_teste !== undefined &&
-      updateCursoDto.ambiente_teste !== curso.ambiente_teste
-    ) {
-      this.assertTestCourseModeAllowed(updateCursoDto.ambiente_teste);
-      if (await this.hasEnrollments(id)) {
-        throw new ConflictException(
-          'O ambiente de teste não pode ser alterado após a primeira matrícula.',
-        );
-      }
-    }
     const updatedCurso = this.cursosRepository.merge(curso, updateCursoDto);
     return this.cursosRepository.save(updatedCurso);
   }
@@ -367,18 +360,13 @@ export class CursosService {
     return this.matriculasRepository.existsBy({ id_curso: courseId });
   }
 
-  private assertTestCourseModeAllowed(enabled?: boolean) {
-    if (enabled && !isTestCourseBypassEnabled()) {
-      throw new ForbiddenException(
-        'O ambiente de teste está desabilitado nesta instalação.',
-      );
-    }
-  }
-
   private async visibleCourses(courses: Curso[], actor: AuthenticatedUser) {
     const accessible = courses.filter((course) =>
       actor.role === UserRole.ALUNO
-        ? course.status === CursoStatus.PUBLICADO
+        ? course.status === CursoStatus.PUBLICADO &&
+          (course.disponibilidade_dias == null ||
+            (course.publicado_em != null &&
+              new Date(course.publicado_em).getTime() + course.disponibilidade_dias * 86400000 > Date.now()))
         : actor.role === UserRole.PROFESSOR
           ? course.status === CursoStatus.PUBLICADO ||
             course.id_instrutor === actor.userId
