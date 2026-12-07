@@ -46,8 +46,12 @@ export class YoutubeVideoValidationService
     private readonly dataSource: DataSource,
   ) {}
 
+  private isWorkerEnabled() {
+    return process.env.YOUTUBE_VALIDATION_WORKER_ENABLED === 'true';
+  }
+
   onModuleInit() {
-    if (process.env.YOUTUBE_VALIDATION_WORKER_ENABLED === 'false') return;
+    if (!this.isWorkerEnabled()) return;
     this.validationTimer = setInterval(() => {
       void this.revalidateStaleVideos();
     }, VALIDATION_INTERVAL_MS);
@@ -248,7 +252,8 @@ export class YoutubeVideoValidationService
     const recentlyValidated =
       lesson.youtube_validado_em &&
       now.getTime() - lesson.youtube_validado_em.getTime() < 60_000;
-    if (!recentlyValidated) {
+    const shouldSchedule = this.isWorkerEnabled() && !recentlyValidated;
+    if (shouldSchedule) {
       await this.lessonsRepository.update(
         { id: lesson.id, youtube_video_id: lesson.youtube_video_id },
         { youtube_proxima_validacao_em: now },
@@ -257,7 +262,7 @@ export class YoutubeVideoValidationService
     return {
       disponivel: lesson.youtube_embeddable === true,
       validado_em: lesson.youtube_validado_em,
-      validacao_pendente: !recentlyValidated,
+      validacao_pendente: shouldSchedule,
     };
   }
 

@@ -101,7 +101,8 @@ describe('YoutubeVideoValidationService', () => {
     expect(repository.update).not.toHaveBeenCalled();
   });
 
-  it('agenda a validação solicitada pela interface sem chamar o YouTube', async () => {
+  it('agenda a validação solicitada pela interface quando o worker está habilitado', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, YOUTUBE_VALIDATION_WORKER_ENABLED: 'true' });
     repository.findOne.mockResolvedValue({
       id: 'lesson-1',
       youtube_video_id: 'dQw4w9WgXcQ',
@@ -123,7 +124,21 @@ describe('YoutubeVideoValidationService', () => {
     expect(validate).not.toHaveBeenCalled();
   });
 
+  it('não grava um agendamento quando o worker está desabilitado', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, YOUTUBE_VALIDATION_WORKER_ENABLED: 'false' });
+    repository.findOne.mockResolvedValue({
+      youtube_video_id: 'dQw4w9WgXcQ',
+      youtube_embeddable: true,
+      youtube_validado_em: new Date('2020-01-01T00:00:00.000Z'),
+    } as Aula);
+
+    await expect(service.scheduleLessonValidation('course-1', 'lesson-1'))
+      .resolves.toMatchObject({ disponivel: true, validacao_pendente: false });
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
   it('não reagenda uma aula validada há menos de um minuto', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, YOUTUBE_VALIDATION_WORKER_ENABLED: 'true' });
     repository.findOne.mockResolvedValue({
       id: 'lesson-1',
       youtube_video_id: 'dQw4w9WgXcQ',
