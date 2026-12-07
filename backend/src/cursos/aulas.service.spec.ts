@@ -72,6 +72,7 @@ describe('AulasService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    youtubeValidation.validateVideo.mockResolvedValue(true);
     manager.findOne.mockImplementation(entity => entity === Curso ? course : { id: "module" });
     repository.findOne.mockResolvedValue(lesson);
     enrollmentsRepository.existsBy.mockResolvedValue(false);

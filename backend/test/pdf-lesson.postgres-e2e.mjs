@@ -84,6 +84,8 @@ try {
     const loaded = await import('../dist/app.module.js');
     const AppModule = loaded.AppModule ?? loaded.default?.AppModule;
     app = await NestFactory.create(AppModule, { logger: ['error'] });
+    const { YoutubeVideoValidationService } = await import('../dist/cursos/youtube-video-validation.service.js');
+    app.get(YoutubeVideoValidationService).validateVideo = async (id) => id === 'dQw4w9WgXcQ';
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     await app.listen(0, '127.0.0.1');
     const address = app.getHttpServer().address();
@@ -211,6 +213,13 @@ try {
     assert.equal(deleted.status, 204);
     const cascaded = await database.query('SELECT count(*)::int AS total FROM aula_pdfs WHERE id_aula = $1', [deletable.id]);
     assert.equal(cascaded.rows[0].total, 0);
+    await request(baseUrl, draftRoute + '/' + convertible.id, professor, 'PATCH', {
+      tipo: 'video', url_video: 'https://youtu.be/abcdefghijk', duracao_segundos: 60,
+    }, 400);
+    app.get(YoutubeVideoValidationService).validateVideo = async () => {
+      throw new Error('Publicar deve reutilizar a validação da aula.');
+    };
+    await request(baseUrl, '/cursos/' + draft.id + '/publicar', professor, 'POST', undefined, 201);
     const deleteAccount = (token, currentPassword = password) => fetch(baseUrl + '/usuarios/me', {
       method: 'DELETE',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

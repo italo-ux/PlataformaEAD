@@ -102,6 +102,7 @@ export default function CourseLessonsEditor({
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failedPreview, setFailedPreview] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
@@ -147,8 +148,8 @@ export default function CourseLessonsEditor({
     return () => { cancelled = true; };
   }, [fetchStructure]);
 
-  const reset = () => { setEditingId(null); setForm(emptyForm()); };
-  const change = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const { name, value } = event.target; setForm((current) => ({ ...current, [name]: value, ...(name === "url_video" ? { duracao: "" } : {}) })); };
+  const reset = () => { setFailedPreview(""); setEditingId(null); setForm(emptyForm()); };
+  const change = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const { name, value } = event.target; if (name === "url_video") setFailedPreview(""); setForm((current) => ({ ...current, [name]: value, ...(name === "url_video" ? { duracao: "" } : {}) })); };
   const updateQuestion = (index: number, patch: Partial<PerguntaQuestionario>) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((item, i) => i === index ? { ...item, ...patch } : item) }));
   const updateAlternative = (qi: number, ai: number, texto: string) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((question, i) => i !== qi ? question : { ...question, alternativas: question.alternativas.map((alternative, j) => j === ai ? { ...alternative, texto } : alternative) }) }));
   const setCorrect = (qi: number, ai: number) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((question, i) => i !== qi ? question : { ...question, alternativas: question.alternativas.map((alternative, j) => ({ ...alternative, correta: j === ai })) }) }));
@@ -248,10 +249,11 @@ export default function CourseLessonsEditor({
         {mode === "repair" && editingId && <form onSubmit={submit} className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
           <p className="font-black text-amber-950">{form.titulo}</p>
           <label className="mt-4 block text-sm font-bold text-[#25304a]">Nova URL do vídeo no YouTube<input name="url_video" aria-label="Nova URL do vídeo no YouTube" type="url" value={form.url_video} onChange={change} className={fieldClass} required/></label>
+          <YoutubeDurationPreview key={form.url_video} videoUrl={form.url_video} onError={() => setFailedPreview(form.url_video)} />
           <p className="mt-3 text-xs text-slate-600">Título, descrição, duração, tipo e ordem permanecem inalterados.</p>
           <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button type="button" onClick={reset} disabled={saving} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 disabled:opacity-60">Cancelar</button>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"><Save size={17}/>{saving ? "Validando vídeo..." : "Validar e salvar URL"}</button>
+            <button type="submit" disabled={saving || ((mode === "repair" || form.tipo === "video") && !!failedPreview && failedPreview === form.url_video)} className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"><Save size={17}/>{saving ? "Validando vídeo..." : "Validar e salvar URL"}</button>
           </div>
         </form>}
       </div>
@@ -306,8 +308,9 @@ export default function CourseLessonsEditor({
       <label className="mb-5 block text-sm font-bold text-[#25304a]">Descrição da aula<textarea name="descricao" aria-label="Descrição da aula" value={form.descricao} onChange={change} className={`${fieldClass} min-h-24 resize-y`}/></label>
       {form.tipo === "video" ? <div className="grid gap-5 sm:grid-cols-2">
         <label className="sm:col-span-2 text-sm font-bold text-[#25304a]">URL do vídeo no YouTube<input name="url_video" type="url" value={form.url_video} onChange={change} className={fieldClass} required/></label>
+        <YoutubeDurationPreview key={`${editingId ?? "new"}:${form.url_video.trim()}`} videoUrl={form.url_video.trim()} onError={() => setFailedPreview(form.url_video)} onDuration={(seconds) => setForm((current) => ({ ...current, duracao: formatDigitalDuration(seconds) }))} />
         <label className="text-sm font-bold text-[#25304a]">Duração do vídeo (MM:SS)<input name="duracao" aria-label="Duração do vídeo (MM:SS)" pattern="[0-9]+:[0-5][0-9]" value={form.duracao} onChange={change} className={fieldClass} required/></label>
-        <YoutubeDurationPreview key={`${editingId ?? "new"}:${form.url_video.trim()}`} videoUrl={form.url_video.trim()} onDuration={(seconds) => setForm((current) => ({ ...current, duracao: formatDigitalDuration(seconds) }))} />
+
       </div> : form.tipo === "pdf" ? <div className="space-y-3">
         <label className="block text-sm font-bold text-[#25304a]">Anexar PDF (até 6 MiB)<input type="file" accept=".pdf,application/pdf" aria-label="Anexar PDF" onChange={(event) => setForm((current) => ({ ...current, pdfFile: event.target.files?.[0] ?? null }))} className={fieldClass}/></label>
         {form.pdfName && !form.pdfFile && <p className="text-sm text-slate-600">PDF atual: {form.pdfName}. Selecione outro arquivo somente se quiser substituí-lo.</p>}
@@ -322,7 +325,7 @@ export default function CourseLessonsEditor({
         </fieldset>)}
         <button type="button" onClick={() => setForm((current) => ({ ...current, perguntas: [...current.perguntas, newQuestion()] }))} className="inline-flex items-center gap-2 rounded-lg border border-blue-200 px-4 py-2.5 text-sm font-bold text-blue-700"><PlusCircle size={17}/> Adicionar pergunta</button>
       </div>}
-      <div className="mt-7 flex justify-end"><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{editingId ? <Save size={19}/> : <PlusCircle size={19}/>} {saving ? "Salvando aula..." : editingId ? "Salvar aula" : "Adicionar aula"}</button></div>
+      <div className="mt-7 flex justify-end"><button type="submit" disabled={saving || (form.tipo === "video" && !!failedPreview && failedPreview === form.url_video)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{editingId ? <Save size={19}/> : <PlusCircle size={19}/>} {saving ? "Salvando aula..." : editingId ? "Salvar aula" : "Adicionar aula"}</button></div>
     </form>
     <aside className="h-fit rounded-lg border border-blue-100 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-black text-[#25304a]">Aulas cadastradas</h2>{visibleLessons.length > 1 && <button type="button" onClick={() => { setOrdering((current) => !current); setDraggingId(null); }} disabled={savingOrder} aria-pressed={ordering} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${ordering ? "border-blue-600 bg-blue-600 text-white" : "border-blue-200 text-blue-700"}`}><ArrowUpDown size={15}/> {ordering ? "Concluir" : "Ordenar"}</button>}</div>

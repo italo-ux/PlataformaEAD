@@ -47,6 +47,9 @@ export class AulasService {
   ) {
     const tipo = createAulaDto.tipo ?? AulaTipo.VIDEO;
     this.validateContent(tipo, createAulaDto);
+    const video = tipo === AulaTipo.VIDEO
+      ? await this.validateLessonVideo(createAulaDto.url_video!)
+      : null;
     const pdf =
       tipo === AulaTipo.PDF
         ? await parsePdfAttachment(createAulaDto.pdf_arquivo!)
@@ -74,13 +77,8 @@ export class AulasService {
           ordem,
           curso,
           id_instrutor: curso.id_instrutor,
-          youtube_video_id: this.requireYoutubeVideoId(
-            createAulaDto.url_video!,
-          ),
+          ...video,
           duracao_minutos: Math.ceil(duration / 60),
-          youtube_embeddable: null,
-          youtube_validado_em: null,
-          youtube_proxima_validacao_em: null,
         });
         await repo.save(aula);
         await normalizeLessons(manager, cursoId);
@@ -226,11 +224,19 @@ export class AulasService {
     updateAulaDto: UpdateAulaDto,
     actor: AuthenticatedUser,
   ) {
+    const requestedType = updateAulaDto.url_video
+      ? updateAulaDto.tipo ?? (await this.findOne(cursoId, aulaId)).tipo
+      : undefined;
+    const video = requestedType === AulaTipo.VIDEO
+      ? await this.validateLessonVideo(updateAulaDto.url_video!)
+      : null;
     return this.dataSource!.transaction(async (manager) => {
       await lockEditableCourse(manager, cursoId, actor);
       const repo = manager.getRepository(Aula);
       const aula = await this.findOneWith(repo, cursoId, aulaId);
       const tipo = updateAulaDto.tipo ?? aula.tipo ?? AulaTipo.VIDEO;
+      if (requestedType && requestedType !== tipo)
+        throw new ConflictException('A aula mudou. Reabra o editor.');
       const existingPdf = tipo === AulaTipo.PDF && Boolean(aula.pdf_anexo);
       if (
         tipo === AulaTipo.VIDEO &&
@@ -291,13 +297,7 @@ export class AulasService {
             tipo,
             youtube_video_id: videoId,
             ...(duration ? { duracao_minutos: Math.ceil(duration / 60) } : {}),
-            ...(updateAulaDto.url_video
-              ? {
-                  youtube_embeddable: null,
-                  youtube_validado_em: null,
-                  youtube_proxima_validacao_em: null,
-                }
-              : {}),
+            ...video,
           }),
         );
       }
@@ -321,7 +321,8 @@ export class AulasService {
             tipo === AulaTipo.VIDEO && duration
               ? Math.ceil(duration / 60)
               : null,
-          ...(tipo !== AulaTipo.VIDEO || lessonInput.url_video
+          ...video,
+          ...(tipo !== AulaTipo.VIDEO
             ? {
                 youtube_embeddable: null,
                 youtube_validado_em: null,
@@ -393,6 +394,20 @@ export class AulasService {
     aula.youtube_proxima_validacao_em =
       this.youtubeValidation!.nextValidationAt(aula.youtube_validado_em);
     return this.aulasRepository.save(aula);
+  }
+
+  private async validateLessonVideo(url: string) {
+    const id = this.requireYoutubeVideoId(url);
+    if (!(await this.youtubeValidation!.validateVideo(id))) {
+      throw new BadRequestException('Este vídeo não pode ser reproduzido aqui. Troque o link.');
+    }
+    const now = new Date();
+    return {
+      youtube_video_id: id,
+      youtube_embeddable: true,
+      youtube_validado_em: now,
+      youtube_proxima_validacao_em: this.youtubeValidation!.nextValidationAt(now),
+    };
   }
 
   private requireYoutubeVideoId(videoUrl: string) {
