@@ -46,8 +46,8 @@ export class Curso {
   @Column({ type: 'boolean', default: false })
   ambiente_teste!: boolean;
 
-  @Column({ type: 'uuid' })
-  id_instrutor!: string;
+  @Column({ type: 'uuid', nullable: true })
+  id_instrutor!: string | null;
 
   @Column({
     type: 'enum',

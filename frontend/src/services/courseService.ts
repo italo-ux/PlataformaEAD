@@ -9,7 +9,7 @@ export interface Curso {
   disponibilidade_dias?: number | null;
   categoria: string | null;
   nivel: string | null;
-  id_instrutor: string;
+  id_instrutor: string | null;
   status: "rascunho" | "publicado" | "arquivado";
   publico_alvo?: string | null;
   certificado_id?: string | null;

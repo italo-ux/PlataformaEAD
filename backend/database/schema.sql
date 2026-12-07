@@ -426,3 +426,5 @@ CREATE TABLE IF NOT EXISTS endereco (
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     FOREIGN KEY (id_usuario) REFERENCES users(id) ON DELETE CASCADE
 );
+
+\ir migrations/23_account_deletion.sql

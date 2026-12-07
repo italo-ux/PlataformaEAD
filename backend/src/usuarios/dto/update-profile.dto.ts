@@ -43,10 +43,13 @@ export class UpdateProfileDto {
   phone?: string;
 }
 
-export class ChangePasswordDto {
+export class ConfirmPasswordDto {
   @IsString()
   @MinLength(1)
   currentPassword!: string;
+}
+
+export class ChangePasswordDto extends ConfirmPasswordDto {
 
   @IsString()
   @MinLength(8)
