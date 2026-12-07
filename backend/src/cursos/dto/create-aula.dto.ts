@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsInt,
+  IsUUID,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -72,6 +73,7 @@ export class PdfAttachmentDto {
 }
 
 export class CreateAulaDto {
+  @IsOptional() @IsUUID('4') id_modulo?: string;
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )

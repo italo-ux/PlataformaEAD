@@ -317,6 +317,19 @@ describe("Persistent profile and administrative users", () => {
     expect(persisted).not.toHaveProperty("phone");
   });
 
+  it("cancels account deletion without sending a delete request", async () => {
+    saveAuthenticatedUser(completeAccount);
+    localStorage.setItem("token", "jwt-test-token");
+    respondSequence(completeAccount);
+    render(<AuthProvider><MemoryRouter><ProfilePage /></MemoryRouter></AuthProvider>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Apagar minha conta" }));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("button", { name: "Apagar definitivamente" })).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+    expect(localStorage.getItem("token")).toBe("jwt-test-token");
+  });
+
   it("persists profile edits through the authenticated API", async () => {
     saveAuthenticatedUser(completeAccount);
     localStorage.setItem("token", "jwt-test-token");

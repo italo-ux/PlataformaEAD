@@ -377,6 +377,17 @@ export async function createManagedUser(input: CreateManagedUserInput) {
   }>;
 }
 
+export async function deleteMyAccount(currentPassword: string) {
+  const response = await apiFetch("/usuarios/me", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword }),
+  });
+  if (!response.ok) {
+    throw new Error(await readResponseError(response, "Não foi possível apagar a conta."));
+  }
+}
+
 export function clearAuthenticatedUser() {
   clearStoredSession();
 }

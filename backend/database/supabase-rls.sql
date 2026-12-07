@@ -18,6 +18,7 @@ BEGIN
         'programas',
         'trilhas',
         'cursos',
+        'modulos',
         'aulas',
         'aula_pdfs',
         'questionarios',

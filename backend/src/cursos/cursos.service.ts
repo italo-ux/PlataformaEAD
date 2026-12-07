@@ -152,90 +152,6 @@ export class CursosService {
 
   async publish(id: string, actor: AuthenticatedUser) {
     const curso = await this.findManageable(id, actor);
-    if (curso.status === CursoStatus.PUBLICADO) {
-      throw new ConflictException('O curso já está publicado.');
-    }
-    const lessons = await this.aulasRepository.find({
-      where: { curso: { id } },
-      relations: {
-        questionario: { perguntas: { alternativas: true } },
-        pdf_anexo: true,
-      },
-      order: { ordem: 'ASC' },
-    });
-    if (
-      !curso.carga_horaria ||
-      curso.carga_horaria <= 0 ||
-      lessons.length === 0
-    ) {
-      throw new ConflictException(
-        'Informe uma carga horária positiva e cadastre ao menos uma aula antes de publicar.',
-      );
-    }
-    const preparedLessons = lessons.map((lesson) => {
-      if (lesson.tipo === AulaTipo.QUESTIONARIO) {
-        if (
-          !lesson.questionario ||
-          lesson.questionario.perguntas.length === 0
-        ) {
-          throw new ConflictException(
-            `Cadastre ao menos uma pergunta no questionário "${lesson.titulo}" antes de publicar.`,
-          );
-        }
-        return { lesson, videoId: null };
-      }
-      if (lesson.tipo === AulaTipo.PDF) {
-        if (!lesson.pdf_anexo) {
-          throw new ConflictException(
-            `Anexe um PDF à aula "${lesson.titulo}" antes de publicar.`,
-          );
-        }
-        return { lesson, videoId: null };
-      }
-      if (lesson.tipo === AulaTipo.LINK || lesson.tipo === AulaTipo.IMAGEM) {
-        try {
-          const url = new URL(lesson.url_video ?? '');
-          if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
-        } catch {
-          throw new ConflictException(
-            `Informe uma URL HTTP ou HTTPS válida para a aula "${lesson.titulo}" antes de publicar.`,
-          );
-        }
-        return { lesson, videoId: null };
-      }
-      if (lesson.tipo !== AulaTipo.VIDEO) {
-        throw new ConflictException(
-          `O tipo da aula "${lesson.titulo}" ainda não está disponível.`,
-        );
-      }
-      const videoId = extractYoutubeVideoId(lesson.url_video ?? '');
-      if (
-        !videoId ||
-        !lesson.duracao_segundos ||
-        lesson.duracao_segundos <= 0
-      ) {
-        throw new ConflictException(
-          `Informe uma URL válida e a duração em segundos da aula "${lesson.titulo}" antes de publicar.`,
-        );
-      }
-      return { lesson, videoId };
-    });
-
-    for (const { lesson, videoId } of preparedLessons) {
-      if (!videoId) continue;
-      const available = await this.youtubeValidation.validateVideo(videoId);
-      lesson.youtube_video_id = videoId;
-      lesson.youtube_embeddable = available;
-      lesson.youtube_validado_em = new Date();
-      lesson.youtube_proxima_validacao_em =
-        this.youtubeValidation.nextValidationAt(lesson.youtube_validado_em);
-      if (!available) {
-        throw new ConflictException(
-          `O vídeo da aula "${lesson.titulo}" foi removido, é privado ou não permite incorporação.`,
-        );
-      }
-    }
-
     return this.dataSource.transaction(async (manager) => {
       const lockedCourse = await manager
         .getRepository(Curso)
@@ -244,17 +160,84 @@ export class CursosService {
         .where('curso.id = :id', { id })
         .getOne();
       if (!lockedCourse) throw new NotFoundException('Curso não encontrado');
-      if (lockedCourse.status === CursoStatus.PUBLICADO) {
-        throw new ConflictException('O curso já está publicado.');
-      }
+      if (lockedCourse.status !== CursoStatus.RASCUNHO) throw new ConflictException('Somente cursos em rascunho podem ser publicados.');
 
-      const lessonRepository = manager.getRepository(Aula);
-      for (const { lesson, videoId } of preparedLessons) {
-        lesson.youtube_video_id = videoId;
-        if (videoId)
-          lesson.duracao_minutos = Math.ceil(lesson.duracao_segundos! / 60);
-        await lessonRepository.save(lesson);
+      const lessons = await manager.getRepository(Aula).find({
+        where: { curso: { id } },
+        relations: {
+          questionario: { perguntas: { alternativas: true } },
+          pdf_anexo: true,
+        },
+        order: { ordem: 'ASC' },
+      });
+      if (
+        !curso.carga_horaria ||
+        curso.carga_horaria <= 0 ||
+        lessons.length === 0
+      ) {
+        throw new ConflictException(
+          'Informe uma carga horária positiva e cadastre ao menos uma aula antes de publicar.',
+        );
       }
+      lessons.forEach((lesson) => {
+        if (lesson.tipo === AulaTipo.QUESTIONARIO) {
+          if (
+            !lesson.questionario ||
+            lesson.questionario.perguntas.length === 0
+          ) {
+            throw new ConflictException(
+              `Cadastre ao menos uma pergunta no questionário "${lesson.titulo}" antes de publicar.`,
+            );
+          }
+          return;
+        }
+        if (lesson.tipo === AulaTipo.PDF) {
+          if (!lesson.pdf_anexo) {
+            throw new ConflictException(
+              `Anexe um PDF à aula "${lesson.titulo}" antes de publicar.`,
+            );
+          }
+          return;
+        }
+        if (lesson.tipo === AulaTipo.LINK || lesson.tipo === AulaTipo.IMAGEM) {
+          try {
+            const url = new URL(lesson.url_video ?? '');
+            if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+          } catch {
+            throw new ConflictException(
+              `Informe uma URL HTTP ou HTTPS válida para a aula "${lesson.titulo}" antes de publicar.`,
+            );
+          }
+          return;
+        }
+        if (lesson.tipo !== AulaTipo.VIDEO) {
+          throw new ConflictException(
+            `O tipo da aula "${lesson.titulo}" ainda não está disponível.`,
+          );
+        }
+        const videoId = extractYoutubeVideoId(lesson.url_video ?? '');
+        if (
+          !videoId ||
+          !lesson.duracao_segundos ||
+          lesson.duracao_segundos <= 0
+        ) {
+          throw new ConflictException(
+            `Informe uma URL válida e a duração em segundos da aula "${lesson.titulo}" antes de publicar.`,
+          );
+        }
+        if (lesson.youtube_embeddable !== true || lesson.youtube_video_id !== videoId) {
+          throw new ConflictException(`Abra a aula "${lesson.titulo}" e salve um vídeo reproduzível antes de publicar.`);
+        }
+      });
+
+      const empty = await manager.query(
+        'SELECT titulo FROM modulos m WHERE id_curso=$1 AND NOT EXISTS (SELECT 1 FROM aulas WHERE id_modulo=m.id) LIMIT 1',
+        [id],
+      );
+      if (empty.length)
+        throw new ConflictException(
+          'Adicione ao menos uma aula ao módulo ' + empty[0].titulo + '.',
+        );
       await this.revalidateIncompleteEnrollments(manager, id, lessons);
 
       lockedCourse.status = CursoStatus.PUBLICADO;

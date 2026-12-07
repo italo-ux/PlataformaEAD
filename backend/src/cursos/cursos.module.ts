@@ -1,3 +1,5 @@
+import { ModulosController } from './modulos.controller';
+import { ModulosService } from './modulos.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Curso } from './curso.entity';
@@ -34,8 +36,9 @@ import { CertificadosModule } from '../certificados/certificados.module';
       RespostaQuestionario,
     ]),
   ],
-  controllers: [CursosController, AulasController],
+  controllers: [ModulosController, CursosController, AulasController],
   providers: [
+    ModulosService,
     CursosService,
     AulasService,
     YoutubeVideoValidationService,

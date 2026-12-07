@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  HttpCode,
   Get,
   Patch,
   Post,
@@ -16,7 +18,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { UserRole } from '../auth/user-role.enum';
 import { CreateManagedUserDto } from './dto/create-managed-user.dto';
 import { ListUsuariosQueryDto } from './dto/list-usuarios-query.dto';
-import { ChangePasswordDto, UpdateProfileDto } from './dto/update-profile.dto';
+import { ConfirmPasswordDto, ChangePasswordDto, UpdateProfileDto } from './dto/update-profile.dto';
 import { UsuariosService } from './usuarios.service';
 
 @Controller('usuarios')
@@ -34,6 +36,16 @@ export class UsuariosController {
   )
   findMe(@Req() request: Request & { user: AuthenticatedUser }) {
     return this.usuariosService.findMe(request.user.userId);
+  }
+
+  @Delete('me')
+  @HttpCode(204)
+  @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN, UserRole.FUNCIONARIO)
+  deleteMe(
+    @Req() request: Request & { user: AuthenticatedUser },
+    @Body() body: ConfirmPasswordDto,
+  ) {
+    return this.usuariosService.deleteMe(request.user.userId, body.currentPassword);
   }
 
   @Patch('me')

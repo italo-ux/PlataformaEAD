@@ -51,6 +51,7 @@ function LocationMarker() {
 }
 
 beforeEach(() => {
+  vi.spyOn(courseService, "listModules").mockResolvedValue([{ id: "module1", titulo: "Módulo 1", ordem: 1 }]);
   const entries = new Map<string, string>();
   const storage: Storage = {
     get length() {
@@ -96,6 +97,25 @@ afterEach(() => {
 });
 
 describe("CourseLessonsEditor", () => {
+  it("move uma aula e a exibe apenas no módulo de destino", async () => {
+    const groups = [
+      { id: "intro", titulo: "Introdução", ordem: 1 },
+      { id: "practice", titulo: "Prática", ordem: 2 },
+    ];
+    vi.mocked(courseService.listModules).mockResolvedValue(groups);
+    vi.spyOn(courseService, "listLessons")
+      .mockResolvedValueOnce([{ ...lesson, id_modulo: "intro" }])
+      .mockResolvedValue([{ ...lesson, id_modulo: "practice" }]);
+    const move = vi.spyOn(courseService, "moveToModule").mockResolvedValue(undefined);
+    render(<CourseLessonsEditor courseId={courseId} />);
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Mover Aula inicial para o módulo"), "practice");
+    await screen.findByText("Nenhuma aula cadastrada.");
+    expect(move).toHaveBeenCalledWith(courseId, lesson.id, "practice");
+    await user.selectOptions(screen.getByLabelText("Módulo", { exact: true }), "practice");
+    expect(screen.getByText(lesson.titulo)).toBeTruthy();
+  });
+
   it("limpa erro de PDF ao trocar para questionário", async () => {
     vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
     render(<CourseLessonsEditor courseId={courseId} />);
@@ -136,6 +156,7 @@ describe("CourseLessonsEditor", () => {
     await user.upload(screen.getByLabelText("Anexar PDF"), new File([contents], "material.pdf", { type: "application/pdf" }));
     await user.click(screen.getByRole("button", { name: "Adicionar aula" }));
     await waitFor(() => expect(createLesson).toHaveBeenCalledWith(courseId, {
+        id_modulo: "module1",
       titulo: "Leia o material",
       descricao: "",
       tipo: "pdf",
@@ -169,6 +190,7 @@ describe("CourseLessonsEditor", () => {
 
     await waitFor(() =>
       expect(createLesson).toHaveBeenCalledWith(courseId, {
+        id_modulo: "module1",
         titulo: lesson.titulo,
         descricao: lesson.descricao,
         tipo: "video",

@@ -25,6 +25,8 @@ export class Aula {
 
   @Column({ type: 'uuid', name: 'id_curso' })
   id_curso!: string;
+  @Column('uuid')
+  id_modulo!: string;
 
   @ManyToOne(() => Curso, (curso) => curso.aulas, {
     nullable: false,
@@ -33,8 +35,8 @@ export class Aula {
   @JoinColumn({ name: 'id_curso' })
   curso!: Curso;
 
-  @Column({ type: 'uuid' })
-  id_instrutor!: string;
+  @Column({ type: 'uuid', nullable: true })
+  id_instrutor!: string | null;
 
   @Column({ type: 'varchar', length: 255 })
   titulo!: string;

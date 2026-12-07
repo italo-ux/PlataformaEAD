@@ -1,3 +1,5 @@
+import { lockEditableCourse, normalizeLessons } from './modulos.service';
+import { Modulo } from './modulo.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -43,37 +45,45 @@ export class AulasService {
     createAulaDto: CreateAulaDto,
     actor: AuthenticatedUser,
   ) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
-    await this.ensureCourseStructureIsEditable(cursoId);
-
-    const ordem =
-      (await this.aulasRepository.count({
-        where: { curso: { id: cursoId } },
-      })) + 1;
     const tipo = createAulaDto.tipo ?? AulaTipo.VIDEO;
     this.validateContent(tipo, createAulaDto);
+    const video = tipo === AulaTipo.VIDEO
+      ? await this.validateLessonVideo(createAulaDto.url_video!)
+      : null;
     const pdf =
       tipo === AulaTipo.PDF
         ? await parsePdfAttachment(createAulaDto.pdf_arquivo!)
         : null;
-    if (tipo === AulaTipo.VIDEO) {
-      const duration = createAulaDto.duracao_segundos!;
-      const aula = this.aulasRepository.create({
-        ...createAulaDto,
-        tipo,
-        ordem,
-        curso,
-        id_instrutor: curso.id_instrutor,
-        youtube_video_id: this.requireYoutubeVideoId(createAulaDto.url_video!),
-        duracao_minutos: Math.ceil(duration / 60),
-        youtube_embeddable: null,
-        youtube_validado_em: null,
-        youtube_proxima_validacao_em: null,
-      });
-      return this.aulasRepository.save(aula);
-    }
     return this.dataSource!.transaction(async (manager) => {
+      const curso = await lockEditableCourse(manager, cursoId, actor);
+      const module = await manager.findOne(Modulo, {
+        where: {
+          id_curso: cursoId,
+          ...(createAulaDto.id_modulo ? { id: createAulaDto.id_modulo } : {}),
+        },
+        order: { ordem: 'ASC' },
+      });
+      if (!module)
+        throw new BadRequestException('Módulo inválido para este curso.');
+      const repo = manager.getRepository(Aula);
+      const ordem =
+        ((await repo.maximum('ordem', { curso: { id: cursoId } })) ?? 0) + 1;
+      if (tipo === AulaTipo.VIDEO) {
+        const duration = createAulaDto.duracao_segundos!;
+        const aula = repo.create({
+          ...createAulaDto,
+          id_modulo: module.id,
+          tipo,
+          ordem,
+          curso,
+          id_instrutor: curso.id_instrutor,
+          ...video,
+          duracao_minutos: Math.ceil(duration / 60),
+        });
+        await repo.save(aula);
+        await normalizeLessons(manager, cursoId);
+        return this.findOneWith(repo, cursoId, aula.id);
+      }
       const questionarioInput = createAulaDto.questionario;
       const lessonInput = { ...createAulaDto };
       delete lessonInput.questionario;
@@ -81,6 +91,7 @@ export class AulasService {
       const aula = await manager.save(
         manager.create(Aula, {
           ...lessonInput,
+          id_modulo: module.id,
           tipo,
           url_video:
             tipo === AulaTipo.LINK || tipo === AulaTipo.IMAGEM
@@ -105,6 +116,7 @@ export class AulasService {
           manager.create(AulaPdf, { id_aula: aula.id, ...pdf }),
         );
       }
+      await normalizeLessons(manager, cursoId);
       return this.findOneWith(manager.getRepository(Aula), cursoId, aula.id);
     });
   }
@@ -126,25 +138,35 @@ export class AulasService {
     lessonIds: string[],
     actor: AuthenticatedUser,
   ) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
-    await this.ensureCourseStructureIsEditable(cursoId);
-    const lessons = await this.aulasRepository.find({
-      where: { curso: { id: cursoId } },
-      order: { ordem: 'ASC', titulo: 'ASC' },
-    });
-    if (
-      lessonIds.length !== lessons.length ||
-      lessons.some((lesson) => !lessonIds.includes(lesson.id))
-    ) {
-      throw new BadRequestException(
-        'A nova ordem deve conter todas as aulas do curso uma única vez.',
+    await this.dataSource!.transaction(async (manager) => {
+      await lockEditableCourse(manager, cursoId, actor);
+      const repo = manager.getRepository(Aula);
+      const lessons = await repo.find({
+        where: { curso: { id: cursoId } },
+        order: { ordem: 'ASC', titulo: 'ASC' },
+      });
+      if (
+        lessonIds.length !== lessons.length ||
+        lessons.some((lesson) => !lessonIds.includes(lesson.id))
+      ) {
+        throw new BadRequestException(
+          'A nova ordem deve conter todas as aulas do curso uma única vez.',
+        );
+      }
+      const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+      const oldGroups = lessons.map((lesson) => lesson.id_modulo);
+      if (
+        lessonIds.some(
+          (id, index) => byId.get(id)!.id_modulo !== oldGroups[index],
+        )
+      )
+        throw new BadRequestException(
+          'Use a movimentação de módulo para transferir aulas.',
+        );
+      await repo.save(
+        lessonIds.map((id, index) => ({ ...byId.get(id)!, ordem: index + 1 })),
       );
-    }
-    const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
-    await this.aulasRepository.save(
-      lessonIds.map((id, index) => ({ ...byId.get(id)!, ordem: index + 1 })),
-    );
+    });
     return this.findAll(cursoId, actor);
   }
 
@@ -202,82 +224,84 @@ export class AulasService {
     updateAulaDto: UpdateAulaDto,
     actor: AuthenticatedUser,
   ) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
-    await this.ensureCourseStructureIsEditable(cursoId);
-    const aula = await this.findOne(cursoId, aulaId);
-    const tipo = updateAulaDto.tipo ?? aula.tipo ?? AulaTipo.VIDEO;
-    const existingPdf = tipo === AulaTipo.PDF && Boolean(aula.pdf_anexo);
-    if (
-      tipo === AulaTipo.VIDEO &&
-      updateAulaDto.url_video &&
-      updateAulaDto.duracao_segundos === undefined
-    ) {
-      throw new BadRequestException(
-        'Informe a duração em segundos ao alterar o vídeo.',
-      );
-    }
-    if (
-      updateAulaDto.tipo !== undefined ||
-      updateAulaDto.url_video !== undefined ||
-      updateAulaDto.duracao_segundos !== undefined ||
-      updateAulaDto.questionario !== undefined ||
-      updateAulaDto.pdf_arquivo !== undefined
-    ) {
-      this.validateContent(
-        tipo,
-        {
-          url_video:
-            tipo === AulaTipo.VIDEO
-              ? (updateAulaDto.url_video ?? aula.url_video)
-              : updateAulaDto.url_video,
-          duracao_segundos:
-            tipo === AulaTipo.VIDEO
-              ? (updateAulaDto.duracao_segundos ?? aula.duracao_segundos)
-              : updateAulaDto.duracao_segundos,
-          questionario:
-            updateAulaDto.questionario ??
-            (tipo === AulaTipo.QUESTIONARIO ? aula.questionario : null),
-          pdf_arquivo: updateAulaDto.pdf_arquivo,
-        },
-        existingPdf,
-      );
-    }
-    if (tipo === AulaTipo.PDF && !existingPdf && !updateAulaDto.pdf_arquivo) {
-      throw new BadRequestException('Anexe um PDF para esta aula.');
-    }
-    const pdf = updateAulaDto.pdf_arquivo
-      ? await parsePdfAttachment(updateAulaDto.pdf_arquivo)
+    const requestedType = updateAulaDto.url_video
+      ? updateAulaDto.tipo ?? (await this.findOne(cursoId, aulaId)).tipo
+      : undefined;
+    const video = requestedType === AulaTipo.VIDEO
+      ? await this.validateLessonVideo(updateAulaDto.url_video!)
       : null;
-    const duration = updateAulaDto.duracao_segundos ?? aula.duracao_segundos;
-    const videoId =
-      tipo === AulaTipo.VIDEO && updateAulaDto.url_video
-        ? this.requireYoutubeVideoId(updateAulaDto.url_video)
-        : tipo === AulaTipo.VIDEO
-          ? aula.youtube_video_id
-          : null;
-    if (
-      tipo === AulaTipo.VIDEO &&
-      aula.tipo === AulaTipo.VIDEO &&
-      !updateAulaDto.questionario &&
-      !updateAulaDto.pdf_arquivo
-    ) {
-      return this.aulasRepository.save(
-        this.aulasRepository.merge(aula, updateAulaDto, {
-          tipo,
-          youtube_video_id: videoId,
-          ...(duration ? { duracao_minutos: Math.ceil(duration / 60) } : {}),
-          ...(updateAulaDto.url_video
-            ? {
-                youtube_embeddable: null,
-                youtube_validado_em: null,
-                youtube_proxima_validacao_em: null,
-              }
-            : {}),
-        }),
-      );
-    }
     return this.dataSource!.transaction(async (manager) => {
+      await lockEditableCourse(manager, cursoId, actor);
+      const repo = manager.getRepository(Aula);
+      const aula = await this.findOneWith(repo, cursoId, aulaId);
+      const tipo = updateAulaDto.tipo ?? aula.tipo ?? AulaTipo.VIDEO;
+      if (requestedType && requestedType !== tipo)
+        throw new ConflictException('A aula mudou. Reabra o editor.');
+      const existingPdf = tipo === AulaTipo.PDF && Boolean(aula.pdf_anexo);
+      if (
+        tipo === AulaTipo.VIDEO &&
+        updateAulaDto.url_video &&
+        updateAulaDto.duracao_segundos === undefined
+      ) {
+        throw new BadRequestException(
+          'Informe a duração em segundos ao alterar o vídeo.',
+        );
+      }
+      if (
+        updateAulaDto.tipo !== undefined ||
+        updateAulaDto.url_video !== undefined ||
+        updateAulaDto.duracao_segundos !== undefined ||
+        updateAulaDto.questionario !== undefined ||
+        updateAulaDto.pdf_arquivo !== undefined
+      ) {
+        this.validateContent(
+          tipo,
+          {
+            url_video:
+              tipo === AulaTipo.VIDEO
+                ? (updateAulaDto.url_video ?? aula.url_video)
+                : updateAulaDto.url_video,
+            duracao_segundos:
+              tipo === AulaTipo.VIDEO
+                ? (updateAulaDto.duracao_segundos ?? aula.duracao_segundos)
+                : updateAulaDto.duracao_segundos,
+            questionario:
+              updateAulaDto.questionario ??
+              (tipo === AulaTipo.QUESTIONARIO ? aula.questionario : null),
+            pdf_arquivo: updateAulaDto.pdf_arquivo,
+          },
+          existingPdf,
+        );
+      }
+      if (tipo === AulaTipo.PDF && !existingPdf && !updateAulaDto.pdf_arquivo) {
+        throw new BadRequestException('Anexe um PDF para esta aula.');
+      }
+      const pdf = updateAulaDto.pdf_arquivo
+        ? await parsePdfAttachment(updateAulaDto.pdf_arquivo)
+        : null;
+      const duration = updateAulaDto.duracao_segundos ?? aula.duracao_segundos;
+      const videoId =
+        tipo === AulaTipo.VIDEO && updateAulaDto.url_video
+          ? this.requireYoutubeVideoId(updateAulaDto.url_video)
+          : tipo === AulaTipo.VIDEO
+            ? aula.youtube_video_id
+            : null;
+      if (
+        tipo === AulaTipo.VIDEO &&
+        aula.tipo === AulaTipo.VIDEO &&
+        !updateAulaDto.questionario &&
+        !updateAulaDto.pdf_arquivo
+      ) {
+        return repo.save(
+          repo.merge(aula, updateAulaDto, {
+            tipo,
+            youtube_video_id: videoId,
+            ...(duration ? { duracao_minutos: Math.ceil(duration / 60) } : {}),
+            ...video,
+          }),
+        );
+      }
+
       const questionarioInput = updateAulaDto.questionario;
       const lessonInput = { ...updateAulaDto };
       delete lessonInput.questionario;
@@ -297,7 +321,8 @@ export class AulasService {
             tipo === AulaTipo.VIDEO && duration
               ? Math.ceil(duration / 60)
               : null,
-          ...(tipo !== AulaTipo.VIDEO || lessonInput.url_video
+          ...video,
+          ...(tipo !== AulaTipo.VIDEO
             ? {
                 youtube_embeddable: null,
                 youtube_validado_em: null,
@@ -325,11 +350,13 @@ export class AulasService {
   }
 
   async remove(cursoId: string, aulaId: string, actor: AuthenticatedUser) {
-    const curso = await this.cursosService.findManageable(cursoId, actor);
-    this.ensureCourseIsDraft(curso);
-    await this.ensureCourseStructureIsEditable(cursoId);
-    const aula = await this.findOne(cursoId, aulaId);
-    await this.aulasRepository.remove(aula);
+    await this.dataSource!.transaction(async (manager) => {
+      await lockEditableCourse(manager, cursoId, actor);
+      const repo = manager.getRepository(Aula);
+      const aula = await this.findOneWith(repo, cursoId, aulaId);
+      await repo.remove(aula);
+      await normalizeLessons(manager, cursoId);
+    });
   }
 
   async repairUnavailableVideo(
@@ -369,18 +396,18 @@ export class AulasService {
     return this.aulasRepository.save(aula);
   }
 
-  private ensureCourseIsDraft(course: Curso) {
-    if (course.status !== CursoStatus.RASCUNHO) {
-      throw new ConflictException('Cursos publicados não podem ser editados. Se um vídeo estiver indisponível, altere somente a URL pelo modo de reparo.');
+  private async validateLessonVideo(url: string) {
+    const id = this.requireYoutubeVideoId(url);
+    if (!(await this.youtubeValidation!.validateVideo(id))) {
+      throw new BadRequestException('Este vídeo não pode ser reproduzido aqui. Troque o link.');
     }
-  }
-
-  private async ensureCourseStructureIsEditable(courseId: string) {
-    if (await this.matriculasRepository.existsBy({ id_curso: courseId })) {
-      throw new ConflictException(
-        'A estrutura de um curso com matrículas não pode ser alterada.',
-      );
-    }
+    const now = new Date();
+    return {
+      youtube_video_id: id,
+      youtube_embeddable: true,
+      youtube_validado_em: now,
+      youtube_proxima_validacao_em: this.youtubeValidation!.nextValidationAt(now),
+    };
   }
 
   private requireYoutubeVideoId(videoUrl: string) {
@@ -503,12 +530,14 @@ export class AulasService {
     cursoId: string,
     aulaId: string,
   ) {
-    return repository.findOneOrFail({
+    const lesson = await repository.findOne({
       where: { id: aulaId, curso: { id: cursoId } },
       relations: {
         questionario: { perguntas: { alternativas: true } },
         pdf_anexo: true,
       },
     });
+    if (!lesson) throw new NotFoundException('Aula não encontrada.');
+    return lesson;
   }
 }

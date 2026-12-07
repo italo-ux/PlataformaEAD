@@ -183,6 +183,8 @@ try {
        RETURNING id, ordem`,
       [course.rows[0].id, professor.rows[0].id],
     );
+    await database.query(`WITH m AS (INSERT INTO modulos (id_curso,titulo,ordem) VALUES ($1,'Prática',2) RETURNING id)
+      UPDATE aulas SET id_modulo=m.id FROM m WHERE id_curso=$1 AND aulas.ordem=2`, [course.rows[0].id]);
     const testCourse = await database.query(
       `INSERT INTO cursos
        (id_instrutor, nome, carga_horaria, status, publicado_em, ambiente_teste)

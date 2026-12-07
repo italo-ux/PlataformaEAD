@@ -27,6 +27,7 @@ import journeyService, {
 } from "../services/journeyService";
 import trailService, { type Trilha } from "../services/trailService";
 import {
+  deleteMyAccount,
   changeAuthenticatedUserPassword,
   updateAuthenticatedUserProfile,
 } from "../services/userService";
@@ -235,7 +236,7 @@ function PasswordInput({
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user: sessionUser } = useAuth();
+  const { user: sessionUser, logout } = useAuth();
   const [user, setUser] = useState<User | null>(sessionUser);
   const [formValues, setFormValues] = useState<ProfileFormValues>(() =>
     mapUserToFormValues(sessionUser),
@@ -245,6 +246,27 @@ export default function ProfilePage() {
     setUser(sessionUser);
     setFormValues(mapUserToFormValues(sessionUser));
   }, [sessionUser]);
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState("");
+  const [deletionError, setDeletionError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function confirmDeletion(event: React.FormEvent) {
+    event.preventDefault();
+    if (deleting) return;
+    setDeleting(true);
+    setDeletionError("");
+    try {
+      await deleteMyAccount(deletionPassword);
+      logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setDeletionError(error instanceof Error ? error.message : "Não foi possível apagar a conta.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const [errors, setErrors] = useState<FormErrors>({});
   const [statusMessage, setStatusMessage] = useState("");
   const [generalError, setGeneralError] = useState("");
@@ -629,6 +651,37 @@ export default function ProfilePage() {
                   </button>
                 </div>
               </form>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              {confirmingDeletion ? (
+                <form onSubmit={confirmDeletion} className="space-y-4">
+                  <h2 className="font-bold">Apagar minha conta</h2>
+                  <p>Esta ação é permanente. {user.role === "aluno"
+                    ? "Seus dados, matrículas, progresso e certificados serão apagados."
+                    : "Seus dados pessoais serão apagados. Seus cursos e aulas continuarão na plataforma."}</p>
+                  <label className="block">Senha atual
+                    <input type="password" required autoComplete="current-password"
+                      className="mt-1 block rounded-lg border p-2"
+                      value={deletionPassword} onChange={(event) => setDeletionPassword(event.target.value)} />
+                  </label>
+                  {deletionError && <p role="alert" className="text-red-700">{deletionError}</p>}
+                  <div className="flex gap-4">
+                    <button type="button" disabled={deleting} onClick={() => {
+                      setConfirmingDeletion(false);
+                      setDeletionPassword("");
+                      setDeletionError("");
+                    }}>Cancelar</button>
+                    <button className="rounded-lg bg-red-700 px-4 py-2 text-white" disabled={deleting}>
+                      {deleting ? "Apagando..." : "Apagar definitivamente"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" className="font-semibold text-red-700" onClick={() => setConfirmingDeletion(true)}>
+                  Apagar minha conta
+                </button>
+              )}
             </section>
 
             {user.role === "aluno" && (

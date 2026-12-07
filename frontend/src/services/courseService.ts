@@ -9,7 +9,7 @@ export interface Curso {
   disponibilidade_dias?: number | null;
   categoria: string | null;
   nivel: string | null;
-  id_instrutor: string;
+  id_instrutor: string | null;
   status: "rascunho" | "publicado" | "arquivado";
   publico_alvo?: string | null;
   certificado_id?: string | null;
@@ -32,7 +32,10 @@ export interface CursoInput {
   nivel?: string;
 }
 
+export interface Modulo { id: string; titulo: string; ordem: number }
+
 export interface Aula {
+  id_modulo?: string;
   id: string;
   titulo: string;
   descricao: string | null;
@@ -74,6 +77,7 @@ export interface Questionario {
 }
 
 export interface AulaInput {
+  id_modulo?: string;
   titulo: string;
   descricao?: string;
   tipo?: AulaTipo;
@@ -119,6 +123,12 @@ const courseService = {
     request<Curso>(`/cursos/${id}/arquivar`, { method: "PATCH" }),
   unarchiveCourse: (id: string) =>
     request<Curso>(`/cursos/${id}/reativar`, { method: "PATCH" }),
+  listModules: (id: string) => request<Modulo[]>(`/cursos/${id}/modulos`),
+  createModule: (id: string, titulo: string) => request<Modulo>(`/cursos/${id}/modulos`, { method: "POST", body: JSON.stringify({ titulo }) }),
+  renameModule: (id: string, moduleId: string, titulo: string) => request<Modulo>(`/cursos/${id}/modulos/${moduleId}`, { method: "PATCH", body: JSON.stringify({ titulo }) }),
+  deleteModule: (id: string, moduleId: string) => request<void>(`/cursos/${id}/modulos/${moduleId}`, { method: "DELETE" }),
+  reorderModules: (id: string, modulo_ids: string[]) => request<void>(`/cursos/${id}/modulos/ordem`, { method: "PATCH", body: JSON.stringify({ modulo_ids }) }),
+  moveToModule: (id: string, lessonId: string, moduleId: string) => request<void>(`/cursos/${id}/modulos/${moduleId}/aulas/${lessonId}`, { method: "PATCH" }),
   listLessons: (courseId: string) =>
     request<Aula[]>(`/cursos/${courseId}/aulas`),
   createLesson: (courseId: string, aula: AulaInput) =>

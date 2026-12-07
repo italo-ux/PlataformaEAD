@@ -4,10 +4,13 @@ Este guia descreve como operar a revalidação de vídeos do catálogo em uma ou
 mais instâncias do backend. As rotas de cursos e trilhas leem apenas o estado
 persistido em PostgreSQL; elas não aguardam uma resposta do YouTube.
 
-## Arquitetura atual
+O backend valida o vídeo ao salvar a aula. Ao publicar o curso, ele usa o
+resultado já registrado. A revalidação periódica fica desligada por padrão.
 
-1. Cada instância acorda a cada minuto, salvo quando
-   `YOUTUBE_VALIDATION_WORKER_ENABLED=false`.
+## Quando a revalidação periódica é habilitada
+
+1. Cada instância com `YOUTUBE_VALIDATION_WORKER_ENABLED=true` roda o ciclo a
+   cada minuto.
 2. Uma conexão dedicada tenta obter o advisory lock de sessão `2026100301`.
    Somente a instância que obteve o lock processa o ciclo. As demais liberam a
    conexão sem esperar.
@@ -27,14 +30,14 @@ Uma validação bem-sucedida, inclusive a confirmação de vídeo indisponível,
 atualiza `youtube_embeddable`, `youtube_validado_em` e agenda a próxima checagem
 após `YOUTUBE_VALIDATION_TTL_MINUTES` (15 minutos por padrão). Timeout, HTTP
 408/429, erro 5xx ou falha de rede **não mudam a disponibilidade conhecida**:
-apenas a próxima tentativa é agendada. A publicação e o reparo de URL também
+apenas a próxima tentativa é agendada. O salvamento da aula e o reparo de URL também
 agendam a validação seguinte após confirmarem o vídeo.
 
 O estado é eventual. Um vídeo removido pode permanecer visível até a próxima
 verificação elegível. Quando o player relata erro, a rota autenticada apenas
 antecipa a próxima validação persistida; ela não chama o YouTube na requisição.
 Se a aula foi validada no último minuto, a rota mantém a agenda atual para
-evitar revalidações repetidas. A publicação e o reparo de URL continuam fazendo
+evitar revalidações repetidas. O salvamento da aula e o reparo de URL fazem
 uma validação síncrona antes de confirmar a alteração. O limite de três cobre
 todas as revalidações acionadas pelo player e pelo agendador.
 
@@ -54,7 +57,7 @@ Se alguma instância só puder usar pooler em modo transação, configure nela
 `YOUTUBE_VALIDATION_WORKER_ENABLED=false` e mantenha ao menos uma instância do
 worker conectada diretamente ou em modo sessão.
 
-## Implantação
+## Implantação do worker opcional
 
 1. Faça backup e confirme quais migrations já foram aplicadas. O projeto não
    mantém uma tabela automática de histórico de migrations.
@@ -65,7 +68,8 @@ worker conectada diretamente ou em modo sessão.
    `DB_SYNCHRONIZE=false`.
 3. Em uma instalação grande, programe a migration 16 em janela de manutenção:
    ela atualiza a agenda dos vídeos já publicados e cria o índice.
-4. Configure a conexão direta ou de sessão, `DB_POOL_MAX` e o TTL. Implante uma
+4. Defina `YOUTUBE_VALIDATION_WORKER_ENABLED=true` e configure a conexão
+   direta ou de sessão, `DB_POOL_MAX` e o TTL. Implante uma
    instância, confirme os logs e a redução da fila vencida, e só então aumente
    o número de instâncias.
 5. Nunca habilite o worker em todas as instâncias se todas usam pooler de

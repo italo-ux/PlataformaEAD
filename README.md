@@ -23,7 +23,7 @@ questionário, conclusão e certificado PDF verificável.
 1. Copie `.env.example` para `backend/.env` e preencha banco, JWT e SMTP.
 2. Crie o banco configurado em `DB_NAME`.
 3. Faça backup se o banco já contiver dados.
-4. Em um banco vazio, aplique as migrations **1 a 22 em ordem numérica**, com
+4. Em um banco vazio, aplique as migrations **1 a 24 em ordem numérica**, com
    `ON_ERROR_STOP=1`, seguindo o [guia do banco](backend/database/README.md).
    Em um banco existente, aplique somente as pendentes e pare no primeiro erro.
 5. Instale e execute cada aplicação:
@@ -41,6 +41,12 @@ npm run dev
 O backend usa `http://localhost:3000`; o frontend usa
 `http://localhost:5173`. Configure `VITE_API_URL` se a API estiver em outro
 endereço.
+
+## Organização dos cursos
+
+Cada curso começa com **Módulo 1**. No editor de um rascunho, selecione o módulo para cadastrar aulas. Professores responsáveis e administradores podem criar, renomear e ordenar módulos e mover aulas entre eles. Para publicar, todos os módulos precisam ter pelo menos uma aula.
+
+O aluno vê as aulas agrupadas por módulo e avança em uma sequência única. A conclusão da última aula de um módulo libera a primeira do seguinte. A migração 24 pressupõe cursos e aulas vazios. Cursos novos recebem o Módulo 1 automaticamente.
 
 ## Jornada por papel
 
@@ -96,7 +102,7 @@ login, matrícula, aulas sequenciais, conclusão concorrente, PDF e validação.
 2. Faça backup do banco de homologação.
 3. Identifique as migrations já aplicadas e rode os diagnósticos de duplicidade
    e propriedade descritos no [guia do banco](backend/database/README.md).
-4. Aplique todas as migrations pendentes até a 22 em homologação, em ordem
+4. Aplique todas as migrations pendentes até a 24 em homologação, em ordem
    numérica, interrompendo a sequência em qualquer erro.
 5. A migration 8 retorna cursos antigos sem ID e duração cadastrados para
    rascunho. Revise a URL e informe a duração de cada aula antes de republicar.
@@ -110,7 +116,8 @@ login, matrícula, aulas sequenciais, conclusão concorrente, PDF e validação.
 9. A migration 17 cria a tabela separada de anexos PDF das aulas (até 6 MiB).
 10. As migrations 18 a 22 adicionam as opções do curso, removem o limite de
     tentativas e acrescentam disponibilidade, papel de funcionário e arquivamento.
-11. Só então repita o procedimento em produção.
+11. A migração 23 permite excluir contas preservando cursos e aulas. A 24 cria módulos e requer cursos e aulas vazios.
+12. Só então repita o procedimento em produção.
 
 Mantenha `DB_SYNCHRONIZE=false`: o backend recusa a inicialização com a
 sincronização automática habilitada. Use as migrations também em testes.
