@@ -25,6 +25,8 @@ export class Aula {
 
   @Column({ type: 'uuid', name: 'id_curso' })
   id_curso!: string;
+  @Column('uuid')
+  id_modulo!: string;
 
   @ManyToOne(() => Curso, (curso) => curso.aulas, {
     nullable: false,

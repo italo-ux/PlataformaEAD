@@ -305,6 +305,7 @@ export default function CourseView() {
                     <h1 className="mt-6 text-3xl font-black leading-tight tracking-tight text-[#172033] sm:text-4xl">
                       {course.nome}
                     </h1>
+                    {course.id_instrutor === null && <p>Autor removido</p>}
                     <p className="mt-4 whitespace-pre-wrap text-[15px] leading-7 text-slate-600">
                       {course.descricao ?? "Sem descrição disponível."}
                     </p>
@@ -632,7 +633,13 @@ export default function CourseView() {
                     </div>
                   </div>
                   <div className="max-h-[650px] overflow-y-auto p-3">
-                    {journey.aulas.map((lesson, index) => {
+                    {(journey.modulos ?? [{ id: undefined, titulo: "Módulo 1" }]).map(module => {
+                      const lessons = journey.aulas.filter(lesson => lesson.id_modulo === module.id);
+                      return <details key={module.id ?? "default"} open={currentLesson?.id_modulo === module.id}>
+                        <summary className="cursor-pointer p-3 font-bold text-slate-800">{module.titulo}
+                          <span className="ml-2 text-xs font-normal">{lessons.filter(a => a.status === "concluida").length}/{lessons.length} concluídas</span>
+                        </summary>
+                        {lessons.map((lesson) => {
                       const active = lesson.id === currentLesson?.id;
                       const locked = lesson.status === "bloqueada";
                       const complete = lesson.status === "concluida";
@@ -666,7 +673,7 @@ export default function CourseView() {
                             ) : locked ? (
                               <LockKeyhole size={16} />
                             ) : (
-                              String(index + 1).padStart(2, "0")
+                              String(lesson.ordem).padStart(2, "0")
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -705,6 +712,7 @@ export default function CourseView() {
                           </span>
                         </button>
                       );
+                    })}</details>;
                     })}
                   </div>
                 </aside>

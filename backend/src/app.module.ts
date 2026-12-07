@@ -1,3 +1,4 @@
+import { Modulo } from './cursos/modulo.entity';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -54,6 +55,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
         max: Number(process.env.DB_POOL_MAX ?? 5),
       },
       entities: [
+        Modulo,
         User,
         Address,
         Curso,

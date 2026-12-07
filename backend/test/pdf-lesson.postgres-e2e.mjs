@@ -68,6 +68,9 @@ try {
     for (const [email, role, cpf] of [
       ['pdf-prof@example.com', 'professor', '12345678901'],
       ['other-prof@example.com', 'professor', '12345678902'],
+      ['employee@example.com', 'funcionario', '12345678906'],
+      ['admin-one@example.com', 'admin', '12345678904'],
+      ['admin-two@example.com', 'admin', '12345678905'],
       ['pdf-student@example.com', 'aluno', '12345678903'],
     ]) {
       await database.query(
@@ -92,6 +95,12 @@ try {
     const otherProfessor = await login('other-prof@example.com');
     const student = await login('pdf-student@example.com');
     const course = await request(baseUrl, '/cursos', professor, 'POST', { nome: 'Curso PDF', carga_horaria: 1 }, 201);
+    const moduleRoute = '/cursos/' + course.id + '/modulos';
+    const [firstModule] = await request(baseUrl, moduleRoute, professor);
+    assert.equal(firstModule.titulo, 'Módulo 1');
+    const secondModule = await request(baseUrl, moduleRoute, professor, 'POST', { titulo: 'Prática' }, 201);
+    await request(baseUrl, moduleRoute, otherProfessor, 'POST', { titulo: 'Inválido' }, 403);
+    await request(baseUrl, moduleRoute + '/' + secondModule.id, professor, 'PATCH', { titulo: 'Leitura' });
     const original = await makePdf('Material original');
     const replacement = await makePdf('Material atualizado');
     const lessonRoute = `/cursos/${course.id}/aulas`;
@@ -110,7 +119,7 @@ try {
       pdf_arquivo: { nome_arquivo: 'aula.pdf', dados_base64: original.toString('base64') },
     }, 201);
     const secondLesson = await request(baseUrl, lessonRoute, professor, 'POST', {
-      titulo: 'Leia o segundo material', tipo: 'pdf',
+      titulo: 'Leia o segundo material', tipo: 'pdf', id_modulo: secondModule.id,
       pdf_arquivo: { nome_arquivo: 'segundo.pdf', dados_base64: original.toString('base64') },
     }, 201);
     assert.equal(lesson.tipo, 'pdf');
@@ -123,6 +132,16 @@ try {
     const lessons = await request(baseUrl, lessonRoute, professor);
     assert(!('conteudo' in lessons[0].pdf_anexo));
 
+    assert.equal(lesson.id_modulo, firstModule.id);
+    await request(baseUrl, moduleRoute + '/' + secondModule.id, professor, 'DELETE', undefined, 409);
+    const move = (target) => request(baseUrl, moduleRoute + '/' + target + '/aulas/' + secondLesson.id, professor, 'PATCH', undefined, 204);
+    await move(firstModule.id);
+    await request(baseUrl, '/cursos/' + course.id + '/publicar', professor, 'POST', undefined, 409);
+    await move(secondModule.id);
+    const reorder = (ids) => request(baseUrl, moduleRoute + '/ordem', professor, 'PATCH', { modulo_ids: ids }, 204);
+    await reorder([secondModule.id, firstModule.id]);
+    assert.deepEqual((await request(baseUrl, lessonRoute, professor)).map(a => a.id), [secondLesson.id, lesson.id]);
+    await reorder([firstModule.id, secondModule.id]);
     const pdfRoute = `${lessonRoute}/${lesson.id}/pdf`;
     const secondPdfRoute = `${lessonRoute}/${secondLesson.id}/pdf`;
     assert.equal((await fetch(baseUrl + pdfRoute)).status, 401);
@@ -132,6 +151,7 @@ try {
     await request(baseUrl, `${lessonRoute}/${lesson.id}`, professor, 'PATCH', { titulo: 'Edição tardia' }, 409);
     await request(baseUrl, pdfRoute, student, 'GET', undefined, 403);
     await request(baseUrl, `${pdfRoute}/concluir`, student, 'POST', undefined, 403);
+    await request(baseUrl, moduleRoute, professor, 'POST', { titulo: 'Tarde' }, 409);
     const enrollment = await request(baseUrl, `/cursos/${course.id}/matricula`, student, 'POST', undefined, 201);
     assert.equal(enrollment.aulas[0].pdf_nome_arquivo, 'material.pdf');
     assert.equal(enrollment.aulas[1].pdf_nome_arquivo, null);
@@ -159,6 +179,11 @@ try {
     assert.equal(certificates.rows[0].total, 1);
 
     const draft = await request(baseUrl, '/cursos', professor, 'POST', { nome: 'Troca de tipo', carga_horaria: 1 }, 201);
+    const [foreignModule] = await request(baseUrl, '/cursos/' + draft.id + '/modulos', professor);
+    await request(baseUrl, '/cursos/' + draft.id + '/aulas', professor, 'POST', {
+      titulo: 'Módulo de outro curso', tipo: 'link', url_video: 'https://example.com', id_modulo: firstModule.id,
+    }, 400);
+    await request(baseUrl, '/cursos/' + draft.id + '/modulos/' + foreignModule.id, professor, 'DELETE', undefined, 409);
     const draftRoute = `/cursos/${draft.id}/aulas`;
     const convertible = await request(baseUrl, draftRoute, professor, 'POST', {
       titulo: 'Conversível', tipo: 'video', url_video: 'https://youtu.be/dQw4w9WgXcQ', duracao_segundos: 60,
@@ -186,6 +211,32 @@ try {
     assert.equal(deleted.status, 204);
     const cascaded = await database.query('SELECT count(*)::int AS total FROM aula_pdfs WHERE id_aula = $1', [deletable.id]);
     assert.equal(cascaded.rows[0].total, 0);
+    const deleteAccount = (token, currentPassword = password) => fetch(baseUrl + '/usuarios/me', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    assert.equal((await deleteAccount(professor, 'incorreta')).status, 400);
+    assert.equal((await deleteAccount(professor)).status, 204);
+    await request(baseUrl, '/usuarios/me', professor, 'GET', undefined, 401);
+    const retained = await request(baseUrl, '/cursos/' + course.id + '/jornada', student);
+    assert.equal(retained.certificado.id, completed.certificado.id);
+    assert.equal(retained.matricula.progresso, 100);
+    const content = await fetch(baseUrl + pdfRoute, { headers: { Authorization: 'Bearer ' + student } });
+    assert.deepEqual(Buffer.from(await content.arrayBuffer()), replacement);
+    assert.equal((await deleteAccount(student)).status, 204);
+    await request(baseUrl, '/usuarios/me', student, 'GET', undefined, 401);
+    for (const table of ['certificados', 'progresso_aula', 'matricula']) {
+      assert.equal((await database.query('SELECT 1 FROM ' + table)).rowCount, 0);
+    }
+
+    assert.equal((await deleteAccount(await login('employee@example.com'))).status, 204);
+    const admins = await Promise.all(['admin-one@example.com', 'admin-two@example.com'].map(login));
+    const results = await Promise.all(admins.map((token) => deleteAccount(token)));
+    assert.deepEqual(results.map((r) => r.status).sort(), [204, 409]);
+    const remainingAdmin = admins[results.findIndex((r) => r.status === 409)];
+    assert.equal((await deleteAccount(remainingAdmin)).status, 409);
+    await request(baseUrl, '/cursos/' + draft.id, remainingAdmin);
     console.log('Aula PDF validada: anexo, substituição, permissões, download, progresso e certificado.');
   } finally {
     if (app) await app.close();

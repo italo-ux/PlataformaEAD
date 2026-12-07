@@ -1,9 +1,10 @@
 import { apiFetch } from "./api";
-import type { Curso } from "./courseService";
+import type { Curso, Modulo } from "./courseService";
 
 export type LessonJourneyStatus = "bloqueada" | "disponivel" | "concluida";
 
 export interface JourneyLesson {
+  id_modulo?: string;
   id: string;
   titulo: string;
   descricao: string | null;
@@ -43,6 +44,7 @@ export interface CertificateSummary {
 }
 
 export interface CourseJourney {
+  modulos?: Modulo[];
   curso: Curso;
   modo: "aluno" | "preview";
   matricula: {

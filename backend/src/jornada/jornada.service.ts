@@ -1,3 +1,4 @@
+import { Modulo } from '../cursos/modulo.entity';
 import {
   ConflictException,
   ForbiddenException,
@@ -173,9 +174,11 @@ export class JornadaService {
     const course = await this.cursosService.findOne(courseId, actor);
     const lessons = await this.listCourseLessons(courseId);
 
+    const modulos = await this.dataSource.manager.find(Modulo, { where: { id_curso: courseId }, order: { ordem: 'ASC' } });
     if (actor.role !== UserRole.ALUNO && actor.role !== UserRole.FUNCIONARIO) {
       return {
         curso: course,
+        modulos,
         matricula: null,
         modo: 'preview',
         aulas: lessons.map((lesson) => ({
@@ -201,6 +204,7 @@ export class JornadaService {
     if (!enrollment) {
       return {
         curso: course,
+        modulos,
         matricula: null,
         modo: 'aluno',
         aulas: lessons.map((lesson) => ({
@@ -222,6 +226,7 @@ export class JornadaService {
       : null;
     return {
       curso: course,
+        modulos,
       modo: 'aluno',
       matricula: {
         id: enrollment.id,
@@ -426,6 +431,7 @@ export class JornadaService {
   private lessonPayload(lesson: Aula, unlocked: boolean) {
     return {
       id: lesson.id,
+      id_modulo: lesson.id_modulo,
       titulo: lesson.titulo,
       descricao: lesson.descricao,
       tipo: lesson.tipo,

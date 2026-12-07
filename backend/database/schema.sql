@@ -427,4 +427,6 @@ CREATE TABLE IF NOT EXISTS endereco (
     FOREIGN KEY (id_usuario) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Account deletion and course modules for fresh psql installs.
 \ir migrations/23_account_deletion.sql
+\ir migrations/24_course_modules.sql

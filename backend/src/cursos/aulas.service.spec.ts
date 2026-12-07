@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { ConflictException } from '@nestjs/common';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { AuthenticatedUser } from '../auth/authenticated-user.interface';
 import { UserRole } from '../auth/user-role.enum';
 import { Aula, AulaTipo } from './aula.entity';
@@ -37,6 +37,7 @@ describe('AulasService', () => {
     id_instrutor: actor.userId,
   } as Aula;
   const repository = {
+    maximum: jest.fn(),
     count: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
@@ -56,16 +57,23 @@ describe('AulasService', () => {
     validateVideo: jest.fn(),
     nextValidationAt: jest.fn(),
   } as unknown as jest.Mocked<YoutubeVideoValidationService>;
+  const manager = {
+    findOne: jest.fn(), existsBy: jest.fn(), query: jest.fn(),
+    getRepository: () => repository,
+  };
+  const db = { transaction: (work: (m: typeof manager) => unknown) => work(manager) } as unknown as DataSource;
   const service = new AulasService(
     repository,
     enrollmentsRepository,
     cursosService,
-    undefined,
+    db,
     youtubeValidation,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    manager.findOne.mockImplementation(entity => entity === Curso ? course : { id: "module" });
+    repository.findOne.mockResolvedValue(lesson);
     enrollmentsRepository.existsBy.mockResolvedValue(false);
     youtubeValidation.validateVideo.mockResolvedValue(true);
     youtubeValidation.nextValidationAt.mockImplementation(
@@ -90,7 +98,7 @@ describe('AulasService', () => {
         actor,
       ),
     ).resolves.toEqual(lesson);
-    expect(cursosService.findManageable).toHaveBeenCalledWith(course.id, actor);
+    expect(manager.findOne).toHaveBeenCalledWith(Curso, expect.objectContaining({ where: { id: course.id } }));
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ id_instrutor: actor.userId, curso: course }),
     );
@@ -106,12 +114,7 @@ describe('AulasService', () => {
     await service.update(course.id, lesson.id, { titulo: 'Nova aula' }, actor);
     await service.remove(course.id, lesson.id, actor);
 
-    expect(cursosService.findManageable).toHaveBeenCalledTimes(2);
-    expect(cursosService.findManageable).toHaveBeenNthCalledWith(
-      1,
-      course.id,
-      actor,
-    );
+    expect(manager.findOne).toHaveBeenCalledTimes(2);
   });
 
   it('salva a sequência completa ao reordenar as aulas', async () => {
@@ -144,7 +147,7 @@ describe('AulasService', () => {
   });
 
   it('bloqueia a edição comum de aulas depois que o curso foi publicado', async () => {
-    cursosService.findManageable.mockResolvedValue({
+    manager.findOne.mockResolvedValueOnce({
       ...course,
       status: CursoStatus.PUBLICADO,
     });
