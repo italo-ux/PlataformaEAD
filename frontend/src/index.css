@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+:root {
   --font-weight-bold: 500;
   --font-weight-extrabold: 600;
   --font-weight-black: 600;
@@ -156,4 +156,20 @@ body.authenticated-layout #root {
 
 .dashboard-map-geography:active {
   fill: #1e3a8a;
+}
+
+/* Impede que elementos de interface e textos estáticos recebam o cursor de texto acidentalmente */
+body, button, span, label, h1, h2, h3, h4, h5, h6, nav, aside {
+  -webkit-user-select: none; /* Safari */
+  -moz-user-select: none;    /* Firefox */
+  -ms-user-select: none;     /* Internet Explorer/Edge */
+  user-select: none;         /* Padrão moderno */
+}
+
+/* Garante que caixas de texto, inputs e áreas onde o usuário realmente digita continuem permitindo seleção e edição */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }

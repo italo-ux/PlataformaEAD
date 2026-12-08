@@ -30,6 +30,8 @@ export interface UserProfile {
   role: UserRole;
   mustChangeEmail: boolean;
   mustChangePassword: boolean;
+  avatarColor: string | null;
+  avatarIcon: string | null;
 }
 
 @Injectable()
@@ -49,6 +51,8 @@ export class UsuariosService {
       role: user.role,
       mustChangeEmail: user.must_change_email,
       mustChangePassword: user.must_change_password,
+      avatarColor: user.avatar_color,
+      avatarIcon: user.avatar_icon,
     };
   }
 
@@ -73,46 +77,77 @@ export class UsuariosService {
   }
 
   async deleteMe(userId: string, currentPassword: string) {
-    await this.userRepository.manager.transaction('READ COMMITTED', async (manager) => {
-      const users = manager.getRepository(User);
-      const user = await users.findOne({
-        where: { id: userId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!user) throw new NotFoundException('Usuário não encontrado');
-      if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
-        throw new BadRequestException('Senha atual inválida.');
-      }
-      if (user.role === UserRole.ADMIN) {
-        // Serialize the check so concurrent deletions leave a verified administrator.
-        await manager.query("SELECT pg_advisory_xact_lock(hashtext('usuarios.delete-admin'))");
-        const remaining = await users.createQueryBuilder('u')
-          .where('u.role = :role AND u.is_verified AND u.id <> :id', {
-            role: UserRole.ADMIN, id: user.id,
-          }).getCount();
-        if (!remaining) {
-          throw new ConflictException('É necessário outro administrador ativo antes de apagar sua conta.');
+    await this.userRepository.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        const users = manager.getRepository(User);
+        const user = await users.findOne({
+          where: { id: userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!user) throw new NotFoundException('Usuário não encontrado');
+        if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+          throw new BadRequestException('Senha atual inválida.');
         }
-      }
+        if (user.role === UserRole.ADMIN) {
+          // Serialize the check so concurrent deletions leave a verified administrator.
+          await manager.query(
+            "SELECT pg_advisory_xact_lock(hashtext('usuarios.delete-admin'))",
+          );
+          const remaining = await users
+            .createQueryBuilder('u')
+            .where('u.role = :role AND u.is_verified AND u.id <> :id', {
+              role: UserRole.ADMIN,
+              id: user.id,
+            })
+            .getCount();
+          if (!remaining) {
+            throw new ConflictException(
+              'É necessário outro administrador ativo antes de apagar sua conta.',
+            );
+          }
+        }
 
-      await manager.query('UPDATE cursos SET id_instrutor = NULL WHERE id_instrutor = $1', [userId]);
-      await manager.query('UPDATE aulas SET id_instrutor = NULL WHERE id_instrutor = $1', [userId]);
-      await manager.query(
-        'DELETE FROM certificados USING matricula WHERE certificados.id_matricula = matricula.id AND matricula.id_usuario = $1',
-        [userId],
-      );
-      for (const table of ['avaliacao_curso', 'usuario_conquista', 'usuario_trilha', 'usuario_curso', 'matricula']) {
-        await manager.query(`DELETE FROM ${table} WHERE id_usuario = $1`, [userId]);
-      }
-      await users.delete(userId);
-    });
+        await manager.query(
+          'UPDATE cursos SET id_instrutor = NULL WHERE id_instrutor = $1',
+          [userId],
+        );
+        await manager.query(
+          'UPDATE aulas SET id_instrutor = NULL WHERE id_instrutor = $1',
+          [userId],
+        );
+        await manager.query(
+          'DELETE FROM certificados USING matricula WHERE certificados.id_matricula = matricula.id AND matricula.id_usuario = $1',
+          [userId],
+        );
+        for (const table of [
+          'avaliacao_curso',
+          'usuario_conquista',
+          'usuario_trilha',
+          'usuario_curso',
+          'matricula',
+        ]) {
+          await manager.query(`DELETE FROM ${table} WHERE id_usuario = $1`, [
+            userId,
+          ]);
+        }
+        await users.delete(userId);
+      },
+    );
   }
 
-  async updateProfile(userId: string, profile: UpdateProfileDto) {
+  async updateProfile(
+    userId: string,
+    profile: UpdateProfileDto & { avatar_color?: string; avatar_icon?: string },
+  ) {
     const user = await this.requireUser(userId);
     if (profile.name !== undefined) user.name = profile.name;
     if (profile.cpf !== undefined) user.cpf = profile.cpf;
     if (profile.phone !== undefined) user.phone = profile.phone;
+    if (profile.avatar_color !== undefined)
+      user.avatar_color = profile.avatar_color;
+    if (profile.avatar_icon !== undefined)
+      user.avatar_icon = profile.avatar_icon;
     if (profile.email !== undefined) {
       const nextEmail = profile.email.toLowerCase();
       if (nextEmail !== user.email) {

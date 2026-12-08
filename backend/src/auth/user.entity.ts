@@ -6,19 +6,20 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'name' }) // Isso força o TypeORM a buscar exatamente 'name' minúsculo
+  @Column({ name: 'name' })
   name!: string;
+
   @Column({ unique: true })
   email!: string;
 
   @Column()
   password_hash!: string;
 
-  @Column({ default: false }) //cria uma coluna que começa como falso para a verificaçao do usuário - OTP
+  @Column({ default: false })
   is_verified!: boolean;
 
-  @Column({ type: 'varchar', nullable: true }) //cria a tabela para o código de autenticação que será apagado depois - OTP
-  verification_code!: string | null; //pode começar vazia também
+  @Column({ type: 'varchar', nullable: true })
+  verification_code!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   password_reset_code!: string | null;
@@ -26,7 +27,7 @@ export class User {
   @Column({ type: 'timestamp', nullable: true })
   password_reset_expires_at!: Date | null;
 
-  @Column({ nullable: true }) // Isso diz ao banco que tudo bem não mandar o CPF por enquanto
+  @Column({ nullable: true })
   cpf!: string;
 
   @Column({ name: 'celular', type: 'varchar', length: 11, nullable: true })
@@ -39,6 +40,12 @@ export class User {
     nullable: true,
   })
   avatar!: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  avatar_color!: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  avatar_icon!: string | null;
 
   @Column({ default: false })
   must_change_email!: boolean;

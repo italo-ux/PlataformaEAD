@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  Edit,
   KeyRound,
   Layers3,
   Lock,
@@ -28,9 +29,18 @@ import journeyService, {
 import trailService, { type Trilha } from "../services/trailService";
 import {
   deleteMyAccount,
+  AVATAR_COLORS,
+  AVATAR_ICONS,
+  type AvatarColorId,
+  type AvatarIconId,
+  loadAvatarCustomization,
+  renderAvatarIcon,
+  saveAvatarCustomization,
   changeAuthenticatedUserPassword,
   updateAuthenticatedUserProfile,
 } from "../services/userService";
+import { Bot, Rocket, Glasses, GraduationCap, Zap } from "lucide-react";
+import type { ComponentType } from "react";
 
 interface ProfileFormValues {
   firstName: string;
@@ -245,7 +255,15 @@ export default function ProfilePage() {
   useEffect(() => {
     setUser(sessionUser);
     setFormValues(mapUserToFormValues(sessionUser));
+    if (sessionUser) {
+      const stored = loadAvatarCustomization(sessionUser.id);
+      if (stored) {
+        setAvatarPreview(stored);
+        setUser((prev) => (prev ? { ...prev, ...stored } : null));
+      }
+    }
   }, [sessionUser]);
+
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [deletionPassword, setDeletionPassword] = useState("");
   const [deletionError, setDeletionError] = useState("");
@@ -273,6 +291,11 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isTrailManagementOpen, setIsTrailManagementOpen] = useState(false);
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<{ colorId: AvatarColorId; iconId: AvatarIconId }>({
+    colorId: "blue",
+    iconId: "initials",
+  });
   const [passwordValues, setPasswordValues] = useState<PasswordFormValues>({
     currentPassword: "",
     nextPassword: "",
@@ -398,7 +421,7 @@ export default function ProfilePage() {
     setIsSaving(true);
 
     try {
-      const updatedUser = await updateAuthenticatedUserProfile(user.id, {
+    const updatedUser = await updateAuthenticatedUserProfile(user.id, {
         name: `${formValues.firstName.trim()} ${formValues.lastName.trim()}`,
         email: formValues.email,
         cpf: formValues.cpf,
@@ -475,6 +498,54 @@ export default function ProfilePage() {
 
   const closePasswordModal = () => {
     setIsPasswordModalOpen(false);
+  };
+
+  const openAvatarModal = () => {
+    setAvatarPreview({
+      colorId: (user?.avatarColor as AvatarColorId) || "blue",
+      iconId: (user?.avatarIcon as AvatarIconId) || "initials",
+    });
+    setIsAvatarModalOpen(true);
+  };
+
+  const closeAvatarModal = () => {
+    setIsAvatarModalOpen(false);
+  };
+
+  const handleSaveAvatar = async () => {
+    if (!user) return;
+    const customization = { colorId: avatarPreview.colorId, iconId: avatarPreview.iconId };
+    
+    try {
+      saveAvatarCustomization(user.id, customization);
+      
+      const updatedUser = await updateAuthenticatedUserProfile(user.id, {
+        name: `${formValues.firstName.trim()} ${formValues.lastName.trim()}`,
+        email: formValues.email,
+        cpf: formValues.cpf,
+        phone: formValues.phone,
+        avatarColor: customization.colorId,
+        avatarIcon: customization.iconId,
+      } as Parameters<typeof updateAuthenticatedUserProfile>[1]);
+
+      setUser(updatedUser);
+      setFormValues(mapUserToFormValues(updatedUser));
+      setStatusMessage("Avatar atualizado com sucesso.");
+    } catch (error) {
+      setGeneralError(
+        error instanceof Error ? error.message : "Não foi possível salvar o avatar."
+      );
+    } finally {
+      closeAvatarModal();
+    }
+  };
+
+  const avatarIconMap: Record<Exclude<AvatarIconId, "initials">, ComponentType<{ size?: number; className?: string }>> = {
+    bot: Bot,
+    rocket: Rocket,
+    glasses: Glasses,
+    "graduation-cap": GraduationCap,
+    zap: Zap,
   };
 
   return (
@@ -564,10 +635,35 @@ export default function ProfilePage() {
                   </div>
                 )}
                 <div className="my-8 flex items-center gap-4 border-y border-slate-100 py-6">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-2xl font-black text-white shadow-lg shadow-blue-200">
-                    {getInitials(displayName)}
-                  </div>
-                  <div>
+                <div className="relative h-20 w-20 shrink-0">
+  <div
+    className="flex h-full w-full items-center justify-center overflow-hidden rounded-full text-2xl font-black text-white shadow-lg shadow-blue-200"
+    style={{
+      background: `linear-gradient(135deg, ${
+        AVATAR_COLORS.find((c) => c.id === user?.avatarColor)?.from || "#3b82f6"
+      }, ${
+        AVATAR_COLORS.find((c) => c.id === user?.avatarColor)?.to || "#2563eb"
+      })`,
+    }}
+  >
+    <span className="relative z-10 flex items-center justify-center">
+      {renderAvatarIcon(
+        (user?.avatarIcon as AvatarIconId) || "initials",
+        getInitials(displayName)
+      )}
+    </span>
+  </div>
+
+  <button
+    type="button"
+    onClick={openAvatarModal}
+    className="absolute bottom-0 right-0 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-blue-600 shadow-md transition hover:bg-blue-50"
+    aria-label="Personalizar avatar"
+  >
+    <Edit size={13} />
+  </button>
+</div>
+               <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Foto do perfil
                     </p>
@@ -575,10 +671,11 @@ export default function ProfilePage() {
                       {displayName}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Suas iniciais são atualizadas junto com o nome.
+                      Clique no avatar para personalizar cor e ícone.
                     </p>
                   </div>
                 </div>
+
                 <div className="grid gap-5 md:grid-cols-2">
                   <TextInput
                     icon={UserRound}
@@ -636,6 +733,7 @@ export default function ProfilePage() {
                       setFormValues(mapUserToFormValues(user));
                       setErrors({});
                       setGeneralError("");
+                      setStatusMessage("");
                     }}
                     className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
@@ -657,28 +755,55 @@ export default function ProfilePage() {
               {confirmingDeletion ? (
                 <form onSubmit={confirmDeletion} className="space-y-4">
                   <h2 className="font-bold">Apagar minha conta</h2>
-                  <p>Esta ação é permanente. {user.role === "aluno"
-                    ? "Seus dados, matrículas, progresso e certificados serão apagados."
-                    : "Seus dados pessoais serão apagados. Seus cursos e aulas continuarão na plataforma."}</p>
-                  <label className="block">Senha atual
-                    <input type="password" required autoComplete="current-password"
+                  <p>
+                    Esta ação é permanente.{" "}
+                    {user.role === "aluno"
+                      ? "Seus dados, matrículas, progresso e certificados serão apagados."
+                      : "Seus dados pessoais serão apagados. Seus cursos e aulas continuarão na plataforma."}
+                  </p>
+                  <label className="block">
+                    Senha atual
+                    <input
+                      type="password"
+                      required
+                      autoComplete="current-password"
                       className="mt-1 block rounded-lg border p-2"
-                      value={deletionPassword} onChange={(event) => setDeletionPassword(event.target.value)} />
+                      value={deletionPassword}
+                      onChange={(event) => setDeletionPassword(event.target.value)}
+                    />
                   </label>
-                  {deletionError && <p role="alert" className="text-red-700">{deletionError}</p>}
+                  {deletionError && (
+                    <p role="alert" className="text-red-700">
+                      {deletionError}
+                    </p>
+                  )}
                   <div className="flex gap-4">
-                    <button type="button" disabled={deleting} onClick={() => {
-                      setConfirmingDeletion(false);
-                      setDeletionPassword("");
-                      setDeletionError("");
-                    }}>Cancelar</button>
-                    <button className="rounded-lg bg-red-700 px-4 py-2 text-white" disabled={deleting}>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => {
+                        setConfirmingDeletion(false);
+                        setDeletionPassword("");
+                        setDeletionError("");
+                      }}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-red-700 px-4 py-2 text-white"
+                      disabled={deleting}
+                    >
                       {deleting ? "Apagando..." : "Apagar definitivamente"}
                     </button>
                   </div>
                 </form>
               ) : (
-                <button type="button" className="font-semibold text-red-700" onClick={() => setConfirmingDeletion(true)}>
+                <button
+                  type="button"
+                  className="font-semibold text-red-700"
+                  onClick={() => setConfirmingDeletion(true)}
+                >
                   Apagar minha conta
                 </button>
               )}
@@ -710,18 +835,31 @@ export default function ProfilePage() {
                           type="button"
                           aria-expanded={isTrailManagementOpen}
                           aria-controls="trail-management-content"
-                          onClick={() => setIsTrailManagementOpen((current) => !current)}
+                          onClick={() =>
+                            setIsTrailManagementOpen((current) => !current)
+                          }
                           className="flex w-full items-center justify-between gap-3 rounded-lg py-2 text-left focus-visible:outline-2 focus-visible:outline-blue-600"
                         >
                           Gerenciar trilhas
-                          <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 transition-transform ${isTrailManagementOpen ? "rotate-180" : ""}`} />
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`h-5 w-5 shrink-0 transition-transform ${
+                              isTrailManagementOpen ? "rotate-180" : ""
+                            }`}
+                          />
                         </button>
                       </h2>
-                      <p hidden={!isTrailManagementOpen} className="mt-2 text-sm text-slate-600">
+                      <p
+                        hidden={!isTrailManagementOpen}
+                        className="mt-2 text-sm text-slate-600"
+                      >
                         Crie trilhas e organize os cursos disponíveis.
                       </p>
                     </div>
-                    <div id="trail-management-content" hidden={!isTrailManagementOpen}>
+                    <div
+                      id="trail-management-content"
+                      hidden={!isTrailManagementOpen}
+                    >
                       <AdminTrailManagement embedded />
                     </div>
                   </section>
@@ -833,6 +971,165 @@ export default function ProfilePage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {isAvatarModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="avatar-modal-title"
+        >
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-2xl animate-fadeIn">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="avatar-modal-title"
+                  className="text-xl font-black text-[#25304a]"
+                >
+                  Personalizar avatar
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Escolha a cor e o ícone que irão representar seu perfil.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAvatarModal}
+                className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                aria-label="Fechar modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mb-6 flex justify-center">
+              <div
+                className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-4xl font-black text-white shadow-xl"
+                style={{
+                  background: `linear-gradient(135deg, ${
+                    AVATAR_COLORS.find((c) => c.id === avatarPreview.colorId)
+                      ?.from || "#3b82f6"
+                  }, ${
+                    AVATAR_COLORS.find((c) => c.id === avatarPreview.colorId)
+                      ?.to || "#2563eb"
+                  })`,
+                }}
+              >
+                <span className="relative z-10 flex items-center justify-center">
+                  {renderAvatarIcon(
+                    avatarPreview.iconId,
+                    getInitials(displayName),
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <p className="mb-3 text-sm font-semibold text-slate-700">
+                Cor do fundo
+              </p>
+              <div
+                className="grid grid-cols-5 gap-3"
+                role="radiogroup"
+                aria-label="Selecionar cor do avatar"
+              >
+                {AVATAR_COLORS.map((color) => (
+                  <button
+                    key={color.id}
+                    type="button"
+                    onClick={() =>
+                      setAvatarPreview((p) => ({ ...p, colorId: color.id }))
+                    }
+                    role="radio"
+                    aria-checked={avatarPreview.colorId === color.id}
+                    aria-label={color.name}
+                    className={`h-10 w-10 rounded-full border-4 transition-transform ${
+                      avatarPreview.colorId === color.id
+                        ? "scale-110 border-blue-600"
+                        : "border-transparent hover:border-slate-300"
+                    }`}
+                    style={{
+                      background: `linear-gradient(135deg, ${color.from}, ${color.to})`,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <p className="mb-3 text-sm font-semibold text-slate-700">Ícone</p>
+              <div
+                className="flex gap-3 overflow-x-auto pb-2"
+                role="radiogroup"
+                aria-label="Selecionar ícone do avatar"
+              >
+                {AVATAR_ICONS.map((icon) => {
+                  if (icon.id === "initials") {
+                    return (
+                      <button
+                        key={icon.id}
+                        type="button"
+                        onClick={() =>
+                          setAvatarPreview((p) => ({ ...p, iconId: icon.id }))
+                        }
+                        role="radio"
+                        aria-checked={avatarPreview.iconId === icon.id}
+                        aria-label={icon.label}
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 transition ${
+                          avatarPreview.iconId === icon.id
+                            ? "border-blue-600 bg-blue-50"
+                            : "border-slate-200 hover:border-blue-300"
+                        }`}
+                      >
+                        <span className="text-sm font-bold text-slate-700">
+                          {getInitials(displayName)}
+                        </span>
+                      </button>
+                    );
+                  }
+                  const IconComponent = avatarIconMap[icon.id];
+                  return (
+                    <button
+                      key={icon.id}
+                      type="button"
+                      onClick={() =>
+                        setAvatarPreview((p) => ({ ...p, iconId: icon.id }))
+                      }
+                      role="radio"
+                      aria-checked={avatarPreview.iconId === icon.id}
+                      aria-label={icon.label}
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 transition ${
+                        avatarPreview.iconId === icon.id
+                          ? "border-blue-600 bg-blue-50"
+                          : "border-slate-200 hover:border-blue-300"
+                      }`}
+                    >
+                      <IconComponent size={22} className="text-slate-600" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={closeAvatarModal}
+                className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAvatar}
+                className="inline-flex h-10 items-center justify-center rounded-md bg-blue-600 px-5 text-sm font-bold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                Salvar
+              </button>
+            </div>
           </div>
         </div>
       )}

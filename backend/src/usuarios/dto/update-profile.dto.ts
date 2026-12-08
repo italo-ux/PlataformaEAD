@@ -41,6 +41,16 @@ export class UpdateProfileDto {
   @IsString()
   @Matches(/^\d{10,11}$/)
   phone?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  avatar_color?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  avatar_icon?: string;
 }
 
 export class ConfirmPasswordDto {
@@ -50,7 +60,6 @@ export class ConfirmPasswordDto {
 }
 
 export class ChangePasswordDto extends ConfirmPasswordDto {
-
   @IsString()
   @MinLength(8)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])[\s\S]+$/)

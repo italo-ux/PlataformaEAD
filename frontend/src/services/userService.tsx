@@ -4,6 +4,8 @@ import {
   type UserId,
 } from "../data/userMock";
 import { AUTH_CHANGED_EVENT, apiFetch, clearStoredSession } from "./api";
+import { Bot, Rocket, Glasses, GraduationCap, Zap } from "lucide-react";
+import type { ComponentType, SVGProps } from "react";
 
 const AUTH_USER_STORAGE_KEY = "ead.auth.user";
 const AUTH_TOKEN_STORAGE_KEY = "token";
@@ -27,10 +29,23 @@ export interface CreateManagedUserInput {
   role: "professor" | "admin";
 }
 
-export type UpdateUserProfileInput = Pick<
-  User,
-  "name" | "email" | "cpf" | "phone"
->;
+export interface UpdateUserProfileInput {
+  name?: string;
+  email?: string;
+  cpf?: string;
+  phone?: string;
+  avatarColor?: string;
+  avatarIcon?: string;
+}
+
+export interface UpdateUserInput {
+  name?: string;
+  email?: string;
+  cpf?: string;
+  phone?: string;
+  avatarColor?: string; 
+  avatarIcon?: string;  
+}
 
 interface AuthResponse {
   access_token?: unknown;
@@ -43,6 +58,10 @@ interface AuthResponse {
     role?: unknown;
     mustChangeEmail?: unknown;
     mustChangePassword?: unknown;
+    avatar_color?: unknown;
+    avatar_icon?: unknown;
+    avatarColor?: unknown;
+    avatarIcon?: unknown;
   };
 }
 
@@ -59,18 +78,21 @@ function isUserId(value: unknown): value is UserId {
   return typeof value === "string" || typeof value === "number";
 }
 
-function sanitizeUser(user: User): User {
+function sanitizeUser(user: User | Record<string, unknown>): User {
+  const u = user as Record<string, unknown>;
   return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    cpf: user.cpf,
-    phone: user.phone,
-    role: user.role,
-    mustChangeEmail: user.mustChangeEmail,
-    mustChangePassword: user.mustChangePassword,
-    profileType: user.profileType,
-    verificationStatus: user.verificationStatus,
+    id: u.id as UserId,
+    name: String(u.name ?? ""),
+    email: String(u.email ?? ""),
+    cpf: typeof u.cpf === "string" ? u.cpf : undefined,
+    phone: typeof u.phone === "string" ? u.phone : undefined,
+    role: u.role as User["role"],
+    mustChangeEmail: Boolean(u.mustChangeEmail ?? u.must_change_email),
+    mustChangePassword: Boolean(u.mustChangePassword ?? u.must_change_password),
+    profileType: u.profileType as User["profileType"],
+    verificationStatus: u.verificationStatus as User["verificationStatus"],
+    avatarColor: typeof u.avatarColor === "string" ? u.avatarColor : (typeof u.avatar_color === "string" ? u.avatar_color : undefined),
+    avatarIcon: typeof u.avatarIcon === "string" ? u.avatarIcon : (typeof u.avatar_icon === "string" ? u.avatar_icon : undefined),
   };
 }
 
@@ -179,6 +201,8 @@ export async function loginUser(
     role: data.user.role,
     mustChangeEmail: data.user.mustChangeEmail === true,
     mustChangePassword: data.user.mustChangePassword === true,
+    avatarColor: typeof data.user.avatar_color === "string" ? data.user.avatar_color : (typeof data.user.avatarColor === "string" ? data.user.avatarColor : undefined),
+    avatarIcon: typeof data.user.avatar_icon === "string" ? data.user.avatar_icon : (typeof data.user.avatarIcon === "string" ? data.user.avatarIcon : undefined),
     ...institutionalMetadata(readProfileMetadata()[String(data.user.id)]),
   };
 }
@@ -297,10 +321,12 @@ export async function updateAuthenticatedUserProfile(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      name: profile.name.trim(),
+      name: profile.name?.trim(),
       email: normalizeEmail(profile.email ?? currentUser.email),
       cpf: profile.cpf?.replace(/\D/g, ""),
       phone: profile.phone?.replace(/\D/g, ""),
+      avatar_color: profile.avatarColor,
+      avatar_icon: profile.avatarIcon,
     }),
   });
 
@@ -390,4 +416,107 @@ export async function deleteMyAccount(currentPassword: string) {
 
 export function clearAuthenticatedUser() {
   clearStoredSession();
+}
+
+export type AvatarColorId =
+  | "red"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "blue"
+  | "cyan"
+  | "purple"
+  | "pink"
+  | "brown"
+  | "black";
+
+export type AvatarIconId =
+  | "initials"
+  | "bot"
+  | "rocket"
+  | "glasses"
+  | "graduation-cap"
+  | "zap";
+
+export interface AvatarColor {
+  id: AvatarColorId;
+  name: string;
+  from: string;
+  to: string;
+}
+
+export interface AvatarIcon {
+  id: AvatarIconId;
+  label: string;
+  component: ComponentType<SVGProps<SVGSVGElement>> | null;
+}
+
+export const AVATAR_COLORS: readonly AvatarColor[] = [
+  { id: "red", name: "Vermelho", from: "#ef4444", to: "#dc2626" },
+  { id: "orange", name: "Laranja", from: "#f97316", to: "#ea580c" },
+  { id: "yellow", name: "Amarelo", from: "#eab308", to: "#ca8a04" },
+  { id: "green", name: "Verde", from: "#22c55e", to: "#16a34a" },
+  { id: "blue", name: "Azul", from: "#3b82f6", to: "#2563eb" },
+  { id: "cyan", name: "Turquesa", from: "#06b6d4", to: "#0891b2" },
+  { id: "purple", name: "Roxo", from: "#a855f7", to: "#9333ea" },
+  { id: "pink", name: "Rosa", from: "#ec4899", to: "#db2777" },
+  { id: "brown", name: "Marrom", from: "#a3a3a3", to: "#737373" },
+  { id: "black", name: "Preto", from: "#18181b", to: "#09090b" },
+] as const;
+
+export const AVATAR_ICONS: readonly AvatarIcon[] = [
+  { id: "initials", label: "Iniciais", component: null },
+  { id: "bot", label: "Robô", component: Bot },
+  { id: "rocket", label: "Foguete", component: Rocket },
+  { id: "glasses", label: "Óculos", component: Glasses },
+  { id: "graduation-cap", label: "Chapéu", component: GraduationCap },
+  { id: "zap", label: "Raio", component: Zap },
+] as const;
+
+const AVATAR_STORAGE_PREFIX = "ead.avatar.customization.";
+
+export function getAvatarStorageKey(userId: UserId): string {
+  return `${AVATAR_STORAGE_PREFIX}${userId}`;
+}
+
+export function loadAvatarCustomization(userId: UserId): { colorId: AvatarColorId; iconId: AvatarIconId } | null {
+  try {
+    const stored = localStorage.getItem(getAvatarStorageKey(userId));
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed.colorId && parsed.iconId) {
+        return parsed as { colorId: AvatarColorId; iconId: AvatarIconId };
+      }
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return null;
+}
+
+export function saveAvatarCustomization(
+  userId: UserId,
+  customization: { colorId: AvatarColorId; iconId: AvatarIconId },
+): void {
+  localStorage.setItem(getAvatarStorageKey(userId), JSON.stringify(customization));
+}
+
+export function getAvatarGradient(colorId: AvatarColorId): string {
+  const color = AVATAR_COLORS.find((c) => c.id === colorId) || AVATAR_COLORS[4];
+  return `bg-gradient-to-br from-[${color.from}] to-[${color.to}]`;
+}
+
+export function renderAvatarIcon(iconId: AvatarIconId, initials: string) {
+  if (iconId === "initials") {
+    return <span className="text-2xl font-black">{initials}</span>;
+  }
+  const iconMap: Record<Exclude<AvatarIconId, "initials">, ComponentType<{ size?: number; className?: string }>> = {
+    bot: Bot,
+    rocket: Rocket,
+    glasses: Glasses,
+    "graduation-cap": GraduationCap,
+    zap: Zap,
+  };
+  const IconComponent = iconMap[iconId];
+  return <IconComponent size={28} className="text-white" />;
 }

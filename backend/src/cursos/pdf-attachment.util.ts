@@ -50,10 +50,12 @@ export async function parsePdfAttachment(input: PdfAttachmentInput) {
     throw new BadRequestException('O arquivo enviado não é um PDF válido.');
   }
   try {
-    const document = await PDFDocument.load(bytes, {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    const document = await (PDFDocument as any).load(bytes, {
       throwOnInvalidObject: true,
       updateMetadata: false,
     });
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     if (document.getPageCount() < 1) throw new Error('PDF sem páginas');
   } catch {
     throw new BadRequestException(

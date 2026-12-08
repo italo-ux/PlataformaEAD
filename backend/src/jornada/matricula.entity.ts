@@ -63,4 +63,7 @@ export class Matricula {
 
   @OneToMany(() => ProgressoAula, (progresso) => progresso.matricula)
   aulas!: ProgressoAula[];
+
+  @Column({ type: 'integer', nullable: true })
+  certificado_id!: number | null;
 }

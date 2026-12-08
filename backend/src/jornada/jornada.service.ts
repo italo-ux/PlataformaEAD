@@ -121,13 +121,28 @@ export class JornadaService {
       relations: { curso: true, aulas: true },
       order: { updated_at: 'DESC' },
     });
+
     const summaries = await Promise.all(
       enrollments.map(async (enrollment) => {
+        // Se o curso foi deletado ou se o status dele for ARQUIVADO, removemos da home
+        if (
+          !enrollment.curso ||
+          enrollment.curso.status === CursoStatus.ARQUIVADO
+        ) {
+          return null;
+        }
+
         try {
           const course = await this.cursosService.findOne(
             enrollment.id_curso,
             actor,
           );
+
+          // Se o serviço de cursos retornar arquivado, ignoramos também
+          if (course.status === CursoStatus.ARQUIVADO) {
+            return null;
+          }
+
           return {
             id: enrollment.id,
             progresso: Number(enrollment.progresso),
@@ -147,6 +162,7 @@ export class JornadaService {
         }
       }),
     );
+
     return summaries.filter((summary) => summary !== null);
   }
 
@@ -174,7 +190,10 @@ export class JornadaService {
     const course = await this.cursosService.findOne(courseId, actor);
     const lessons = await this.listCourseLessons(courseId);
 
-    const modulos = await this.dataSource.manager.find(Modulo, { where: { id_curso: courseId }, order: { ordem: 'ASC' } });
+    const modulos = await this.dataSource.manager.find(Modulo, {
+      where: { id_curso: courseId },
+      order: { ordem: 'ASC' },
+    });
     if (actor.role !== UserRole.ALUNO && actor.role !== UserRole.FUNCIONARIO) {
       return {
         curso: course,
@@ -226,7 +245,7 @@ export class JornadaService {
       : null;
     return {
       curso: course,
-        modulos,
+      modulos,
       modo: 'aluno',
       matricula: {
         id: enrollment.id,
@@ -368,8 +387,13 @@ export class JornadaService {
         throw new ConflictException('Tipo de aula incompatível com esta ação.');
       }
       if (current.concluida) return;
-      if (current.aula.tipo === AulaTipo.VIDEO && current.aula.youtube_embeddable !== true) {
-        throw new ConflictException('O vídeo está indisponível ou ainda não foi validado.');
+      if (
+        current.aula.tipo === AulaTipo.VIDEO &&
+        current.aula.youtube_embeddable !== true
+      ) {
+        throw new ConflictException(
+          'O vídeo está indisponível ou ainda não foi validado.',
+        );
       }
 
       current.percentual = 100;
@@ -413,8 +437,10 @@ export class JornadaService {
     lessonId: string,
     actor: AuthenticatedUser,
   ) {
-    // Reuse the established completion flow and its locking, sequencing, and certificate rules.
-    return this.completeVideoLesson(courseId, lessonId, actor, [AulaTipo.LINK, AulaTipo.IMAGEM]);
+    return this.completeVideoLesson(courseId, lessonId, actor, [
+      AulaTipo.LINK,
+      AulaTipo.IMAGEM,
+    ]);
   }
 
   private listCourseLessons(courseId: string) {
