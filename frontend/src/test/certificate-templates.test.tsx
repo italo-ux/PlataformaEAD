@@ -77,6 +77,24 @@ function renderPage() {
 }
 
 describe("Certificate template persistence", () => {
+  it("cria modelo no modal incorporado e devolve o modelo salvo ao curso", async () => {
+    const onCreated = vi.fn();
+    const create = vi.spyOn(certificateService, "createTemplate").mockResolvedValue({ ...serverTemplate, title: "Título do curso" });
+    render(
+      <AuthContext.Provider value={{ user: admin, loading: false, refresh: async () => admin, logout: () => undefined }}>
+        <MemoryRouter><CertificateTemplatesPage embedded={{ onClose: vi.fn(), onCreated }} /></MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const title = screen.getByLabelText("Título");
+    await user.clear(title);
+    await user.type(title, "Título do curso");
+    expect(screen.getByLabelText("Prévia do modelo Novo modelo").textContent).toContain("Título do curso");
+    await user.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: "Título do curso" }));
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: serverTemplate.id, title: "Título do curso" }));
+    expect(certificateService.syncLegacyTemplates).not.toHaveBeenCalled();
+  });
   it("sincroniza o legado sem apagar o localStorage e passa a listar a API", async () => {
     const legacy = {
       id: "modelo-local",

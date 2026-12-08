@@ -20,6 +20,7 @@ import {
 } from './questionario.entity';
 import { YoutubeVideoValidationService } from './youtube-video-validation.service';
 import { CertificadosModule } from '../certificados/certificados.module';
+import { ImportCursosService } from './import-cursos.service';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { CertificadosModule } from '../certificados/certificados.module';
   controllers: [ModulosController, CursosController, AulasController],
   providers: [
     ModulosService,
+    ImportCursosService,
     CursosService,
     AulasService,
     YoutubeVideoValidationService,

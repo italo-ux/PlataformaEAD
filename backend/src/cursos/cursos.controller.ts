@@ -21,12 +21,26 @@ import { UserRole } from '../auth/user-role.enum';
 import { CursosService } from './cursos.service';
 import { CreateCursoDto } from './dto/create-curso.dto';
 import { UpdateCursoDto } from './dto/update-curso.dto';
+import { ImportCursosDto } from './dto/import-cursos.dto';
+import { ImportCursosService } from './import-cursos.service';
 
 @Controller('cursos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ALUNO, UserRole.PROFESSOR, UserRole.ADMIN, UserRole.FUNCIONARIO)
 export class CursosController {
-  constructor(private readonly cursosService: CursosService) {}
+  constructor(
+    private readonly cursosService: CursosService,
+    private readonly importCursos: ImportCursosService,
+  ) {}
+
+  @Post('importar')
+  @Roles(UserRole.ADMIN)
+  importar(
+    @Req() request: Request & { user: AuthenticatedUser },
+    @Body() input: ImportCursosDto,
+  ) {
+    return this.importCursos.importar(input, request.user);
+  }
 
   @Get()
   findAll(@Req() request: Request & { user: AuthenticatedUser }) {

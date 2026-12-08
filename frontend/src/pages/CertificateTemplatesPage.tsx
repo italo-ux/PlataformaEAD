@@ -164,8 +164,9 @@ function CertificatePreview({ template }: { template: CertificateTemplate }) {
   );
 }
 
-export default function CertificateTemplatesPage() {
+export default function CertificateTemplatesPage({ embedded }: { embedded?: { onClose: () => void; onCreated: (template: CertificateTemplate) => void } } = {}) {
   const { user } = useAuth();
+  const isEmbedded = Boolean(embedded);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -174,7 +175,7 @@ export default function CertificateTemplatesPage() {
   const openCreateOnMount = searchParams.get("novo") === "1";
 
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
-  const [draft, setDraft] = useState<CertificateTemplate | null>(null);
+  const [draft, setDraft] = useState<CertificateTemplate | null>(() => embedded ? { ...emptyTemplate, logos: [], signatures: [] } : null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [logoError, setLogoError] = useState("");
@@ -188,7 +189,7 @@ export default function CertificateTemplatesPage() {
     setError("");
     void (async () => {
       try {
-        const legacy = loadLegacyTemplates();
+        const legacy = isEmbedded ? [] : loadLegacyTemplates();
         if (legacy.length) await certificateService.syncLegacyTemplates(legacy);
         const loaded = await certificateService.listTemplates();
         if (!cancelled) {
@@ -207,7 +208,7 @@ export default function CertificateTemplatesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [openCreateOnMount]);
+  }, [openCreateOnMount, isEmbedded]);
 
   const addImages = async (event: ChangeEvent<HTMLInputElement>, kind: "logos" | "signatures") => {
     const files = Array.from(event.target.files ?? []);
@@ -290,6 +291,11 @@ export default function CertificateTemplatesPage() {
         ? await certificateService.updateTemplate(id, input)
         : await certificateService.createTemplate(input);
 
+      if (embedded) {
+        embedded.onCreated(saved);
+        return;
+      }
+
       // Se veio do fluxo de edição do curso, redireciona de volta para a aba de certificado do curso
       if (redirectTarget === "course" && returnCourseId) {
         navigate(`/courses/${returnCourseId}/editar?step=certificado`);
@@ -324,8 +330,8 @@ export default function CertificateTemplatesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f9ff] text-slate-950">
-      <Navbar user={user} />
+    <div className={isEmbedded ? "" : "min-h-screen bg-[#f6f9ff] text-slate-950"}>
+      {!embedded && <><Navbar user={user} />
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -426,7 +432,7 @@ export default function CertificateTemplatesPage() {
           </button>}
         </section>
       </main>
-      <Footer />
+      <Footer /></>}
 
       {draft && (
         <div
@@ -436,7 +442,7 @@ export default function CertificateTemplatesPage() {
           aria-labelledby="certificate-editor-title"
         >
           <div className="grid max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
-            <div className="bg-slate-100 p-5 sm:p-8 lg:flex lg:items-center">
+            <div className="bg-slate-100 p-5 sm:p-8">
               <div className="mx-auto w-full max-w-lg">
                 <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
                   Pré-visualização
@@ -463,7 +469,9 @@ export default function CertificateTemplatesPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (redirectTarget === "course" && returnCourseId) {
+                    if (embedded) {
+                      embedded.onClose();
+                    } else if (redirectTarget === "course" && returnCourseId) {
                       navigate(`/courses/${returnCourseId}/editar?step=certificado`);
                     } else {
                       setDraft(null);
@@ -620,7 +628,9 @@ export default function CertificateTemplatesPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (redirectTarget === "course" && returnCourseId) {
+                    if (embedded) {
+                      embedded.onClose();
+                    } else if (redirectTarget === "course" && returnCourseId) {
                       navigate(`/courses/${returnCourseId}/editar?step=certificado`);
                     } else {
                       setDraft(null);
