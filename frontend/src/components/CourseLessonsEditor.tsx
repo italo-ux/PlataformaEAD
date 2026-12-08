@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowUpDown, ChevronDown, ChevronUp, ClipboardList, FileText, GripVertical, Image as ImageIcon, Link2, Pencil, PlusCircle, Save, Trash2, Video, X } from "lucide-react";
+import { ArrowUpDown, ChevronDown, ChevronRight, ChevronUp, ClipboardList, FileText, GripVertical, Image as ImageIcon, Link2, Pencil, PlusCircle, Save, Trash2, Video, X } from "lucide-react";
 import courseService, { type Aula, type AulaInput, type Modulo, type AulaTipo, type PerguntaQuestionario } from "../services/courseService";
 import { formatDigitalDuration, parseDigitalDuration } from "../utils/duration";
 import YoutubeDurationPreview from "./YoutubeDurationPreview";
@@ -48,7 +48,7 @@ function toPayload(form: FormState): AulaInput {
   const payload: AulaInput = { titulo: form.titulo.trim(), descricao: form.descricao.trim(), tipo: form.tipo };
   if (form.tipo === "video") {
     const duration = parseDigitalDuration(form.duracao);
-    if (duration === null) throw new Error("Informe uma duração válida no formato MM:SS.");
+    if (duration === null) throw new Error("A duração ainda não foi obtida. Inicie a prévia do vídeo ou confira o link e tente novamente.");
     payload.url_video = form.url_video.trim(); payload.duracao_segundos = duration;
   } else if (form.tipo === "link" || form.tipo === "imagem") {
     if (!form.url_video.trim()) throw new Error("Informe a URL do conteúdo.");
@@ -97,8 +97,13 @@ export default function CourseLessonsEditor({
   const [modules, setModules] = useState<Modulo[]>([]);
   const [selectedModule, setSelectedModule] = useState("");
   const [moduleBusy, setModuleBusy] = useState(false);
+  const [moduleAction, setModuleAction] = useState<"create" | "rename" | "delete" | null>(null);
+  const [moduleName, setModuleName] = useState("");
+  const [moduleError, setModuleError] = useState("");
+  const [collapsedModules, setCollapsedModules] = useState<string[]>([]);
   const activeModule = modules.find(module => module.id === selectedModule) ?? modules[0];
-  const visibleLessons = lessons.filter(lesson => !lesson.id_modulo || lesson.id_modulo === activeModule?.id);
+  const moduleIdOf = (lesson: Aula) => lesson.id_modulo || modules[0]?.id;
+  const visibleLessons = lessons.filter(lesson => moduleIdOf(lesson) === activeModule?.id);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,18 +122,31 @@ export default function CourseLessonsEditor({
     setLessons(items);
     setModules(groups);
   };
-  async function modifyModule(action: () => Promise<unknown>) {
+  async function modifyModule(action: () => Promise<unknown>): Promise<boolean> {
     setModuleBusy(true);
     setError("");
     try {
       await action();
       await load();
       reset();
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível atualizar os módulos.");
+      return false;
     } finally {
       setModuleBusy(false);
     }
+  }
+  async function saveModuleName() {
+    const title = moduleName.trim();
+    if (!title) { setModuleError("Informe o nome do módulo."); return; }
+    const action = moduleAction;
+    if (action !== "create" && (action !== "rename" || !activeModule)) return;
+    const ok = await modifyModule(async () => {
+      if (action === "create") setSelectedModule((await courseService.createModule(courseId, title)).id);
+      else if (activeModule) await courseService.renameModule(courseId, activeModule.id, title);
+    });
+    if (ok) { setModuleAction(null); setModuleName(""); setStatus(action === "create" ? "Módulo adicionado com sucesso." : "Módulo renomeado com sucesso."); }
   }
   function reorderModule(direction: number) {
     if (!activeModule) return;
@@ -179,6 +197,7 @@ export default function CourseLessonsEditor({
     const sourceIndex = lessons.findIndex((lesson) => lesson.id === draggingId);
     const targetIndex = lessons.findIndex((lesson) => lesson.id === targetId);
     if (sourceIndex < 0 || targetIndex < 0) return;
+    if (moduleIdOf(lessons[sourceIndex]) !== moduleIdOf(lessons[targetIndex])) { setDraggingId(null); return; }
     const reordered = [...lessons];
     const [moved] = reordered.splice(sourceIndex, 1);
     reordered.splice(targetIndex, 0, moved);
@@ -188,7 +207,12 @@ export default function CourseLessonsEditor({
   const moveLesson = async (lessonId: string, direction: -1 | 1) => {
     if (savingOrder) return;
     const sourceIndex = lessons.findIndex((lesson) => lesson.id === lessonId);
-    const targetIndex = sourceIndex + direction;
+    if (sourceIndex < 0) return;
+    const siblings = lessons.filter((item) => moduleIdOf(item) === moduleIdOf(lessons[sourceIndex]));
+    const siblingIndex = siblings.findIndex((item) => item.id === lessonId);
+    const target = siblings[siblingIndex + direction];
+    if (!target) return;
+    const targetIndex = lessons.findIndex((item) => item.id === target.id);
     if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= lessons.length) return;
     const previous = lessons;
     const reordered = [...lessons];
@@ -275,27 +299,29 @@ export default function CourseLessonsEditor({
     <div className="rounded-lg border border-blue-100 bg-white p-5 lg:col-span-2">
       <label className="block font-bold">Módulo
         <select className={fieldClass} value={activeModule?.id ?? ""} disabled={moduleBusy || saving}
-          onChange={event => { setSelectedModule(event.target.value); reset(); }}>
+          onChange={event => { setSelectedModule(event.target.value); setModuleAction(null); setModuleError(""); reset(); }}>
           {modules.map(module => <option key={module.id} value={module.id}>{module.titulo}</option>)}
         </select>
       </label>
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-blue-700">
-        <button disabled={moduleBusy} onClick={() => {
-          const title = window.prompt("Nome do novo módulo")?.trim();
-          if (title) void modifyModule(async () => setSelectedModule((await courseService.createModule(courseId, title)).id));
-        }}>Adicionar módulo</button>
+        <button type="button" disabled={moduleBusy} onClick={() => { setModuleAction("create"); setModuleName(""); setModuleError(""); }}>Adicionar módulo</button>
         {activeModule && <>
-          <button disabled={moduleBusy} onClick={() => {
-            const title = window.prompt("Nome do módulo", activeModule.titulo)?.trim();
-            if (title) void modifyModule(() => courseService.renameModule(courseId, activeModule.id, title));
-          }}>Renomear módulo</button>
-          <button disabled={moduleBusy || activeModule === modules[0]} onClick={() => reorderModule(-1)}>Mover módulo para cima</button>
-          <button disabled={moduleBusy || activeModule === modules.at(-1)} onClick={() => reorderModule(1)}>Mover módulo para baixo</button>
-          <button disabled={moduleBusy || modules.length === 1 || visibleLessons.length > 0} onClick={() => {
-            if (window.confirm(`Excluir o módulo "${activeModule.titulo}"?`)) void modifyModule(() => courseService.deleteModule(courseId, activeModule.id));
-          }}>Excluir módulo vazio</button>
+          <button type="button" disabled={moduleBusy} onClick={() => { setModuleAction("rename"); setModuleName(activeModule.titulo); setModuleError(""); }}>Renomear módulo</button>
+          <button type="button" className="disabled:cursor-not-allowed disabled:text-slate-400" disabled={moduleBusy || activeModule === modules[0]} onClick={() => reorderModule(-1)}>Mover módulo para cima</button>
+          <button type="button" className="disabled:cursor-not-allowed disabled:text-slate-400" disabled={moduleBusy || activeModule === modules.at(-1)} onClick={() => reorderModule(1)}>Mover módulo para baixo</button>
+          <button type="button" className="disabled:cursor-not-allowed disabled:text-slate-400" disabled={moduleBusy || modules.length === 1 || visibleLessons.length > 0} onClick={() => { setModuleAction("delete"); setModuleError(""); }}>Excluir módulo vazio</button>
         </>}
       </div>
+      {(moduleAction === "create" || moduleAction === "rename") && <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
+        <label className="block text-sm font-bold text-slate-800" htmlFor="module-name">{moduleAction === "create" ? "Nome do novo módulo" : "Nome do módulo"}</label>
+        <input id="module-name" autoFocus maxLength={255} value={moduleName} disabled={moduleBusy} aria-invalid={Boolean(moduleError)} aria-describedby={moduleError ? "module-name-error" : undefined} onChange={event => { setModuleName(event.target.value); setModuleError(""); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void saveModuleName(); } if (event.key === "Escape") setModuleAction(null); }} className={fieldClass} />
+        {moduleError && <p id="module-name-error" role="alert" className="mt-2 text-sm text-red-700">{moduleError}</p>}
+        <div className="mt-3 flex gap-2"><button type="button" disabled={moduleBusy} onClick={() => void saveModuleName()} className="rounded-lg bg-blue-600 px-4 py-2 font-bold text-white disabled:opacity-60">{moduleBusy ? "Salvando..." : "Salvar módulo"}</button><button type="button" disabled={moduleBusy} onClick={() => setModuleAction(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700">Cancelar</button></div>
+      </div>}
+      {moduleAction === "delete" && activeModule && <div role="group" aria-label="Confirmar exclusão do módulo" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+        <p className="text-sm font-semibold text-red-900">Excluir o módulo vazio “{activeModule.titulo}”?</p>
+        <div className="mt-3 flex gap-2"><button type="button" disabled={moduleBusy} onClick={() => { void modifyModule(() => courseService.deleteModule(courseId, activeModule.id)).then(ok => { if (ok) { setModuleAction(null); setStatus("Módulo excluído com sucesso."); } }); }} className="rounded-lg bg-red-700 px-4 py-2 font-bold text-white disabled:opacity-60">{moduleBusy ? "Excluindo..." : "Confirmar exclusão"}</button><button type="button" disabled={moduleBusy} onClick={() => setModuleAction(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-bold text-slate-700">Cancelar</button></div>
+      </div>}
     </div>
     <form onSubmit={submit} className="rounded-lg border border-blue-100 bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex items-start justify-between gap-4"><div><p className="text-sm font-bold uppercase text-blue-600">Conteúdo do curso</p><h2 className="mt-1 text-2xl font-black text-[#25304a]">{editingId ? "Editar aula" : "Adicionar aula"}</h2></div>{editingId && <button type="button" onClick={reset} className="inline-flex items-center gap-1 text-sm font-bold text-slate-500"><X size={16}/> Cancelar edição</button>}</div>
@@ -309,7 +335,7 @@ export default function CourseLessonsEditor({
       {form.tipo === "video" ? <div className="grid gap-5 sm:grid-cols-2">
         <label className="sm:col-span-2 text-sm font-bold text-[#25304a]">URL do vídeo no YouTube<input name="url_video" type="url" value={form.url_video} onChange={change} className={fieldClass} required/></label>
         <YoutubeDurationPreview key={`${editingId ?? "new"}:${form.url_video.trim()}`} videoUrl={form.url_video.trim()} onError={() => setFailedPreview(form.url_video)} onDuration={(seconds) => setForm((current) => ({ ...current, duracao: formatDigitalDuration(seconds) }))} />
-        <label className="text-sm font-bold text-[#25304a]">Duração do vídeo (MM:SS)<input name="duracao" aria-label="Duração do vídeo (MM:SS)" pattern="[0-9]+:[0-5][0-9]" value={form.duracao} onChange={change} className={fieldClass} required/></label>
+        <label className="text-sm font-bold text-[#25304a]">Duração do vídeo (MM:SS)<input name="duracao" aria-label="Duração do vídeo (MM:SS)" value={form.duracao} readOnly placeholder="Aguardando vídeo" className={`${fieldClass} cursor-default bg-slate-50`} /><span className="mt-2 block text-xs font-normal text-slate-600">Preenchida automaticamente pelo YouTube. Se necessário, inicie a prévia para carregar a duração.</span></label>
 
       </div> : form.tipo === "pdf" ? <div className="space-y-3">
         <label className="block text-sm font-bold text-[#25304a]">Anexar PDF (até 6 MiB)<input type="file" accept=".pdf,application/pdf" aria-label="Anexar PDF" onChange={(event) => setForm((current) => ({ ...current, pdfFile: event.target.files?.[0] ?? null }))} className={fieldClass}/></label>
@@ -327,16 +353,37 @@ export default function CourseLessonsEditor({
       </div>}
       <div className="mt-7 flex justify-end"><button type="submit" disabled={saving || (form.tipo === "video" && !!failedPreview && failedPreview === form.url_video)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{editingId ? <Save size={19}/> : <PlusCircle size={19}/>} {saving ? "Salvando aula..." : editingId ? "Salvar aula" : "Adicionar aula"}</button></div>
     </form>
-    <aside className="h-fit rounded-lg border border-blue-100 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-black text-[#25304a]">Aulas cadastradas</h2>{visibleLessons.length > 1 && <button type="button" onClick={() => { setOrdering((current) => !current); setDraggingId(null); }} disabled={savingOrder} aria-pressed={ordering} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${ordering ? "border-blue-600 bg-blue-600 text-white" : "border-blue-200 text-blue-700"}`}><ArrowUpDown size={15}/> {ordering ? "Concluir" : "Ordenar"}</button>}</div>
-      {ordering && <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs font-semibold text-blue-800">Clique e arraste uma aula para cima ou para baixo.</p>}
-      {loading ? <p className="mt-4 text-sm text-slate-500">Carregando aulas...</p> : visibleLessons.length === 0 ? <p className="mt-4 text-sm text-slate-500">Nenhuma aula cadastrada.</p> : <ol className="mt-4 space-y-3">{visibleLessons.map((lesson) => <li key={lesson.id} draggable={ordering && !savingOrder} onDragStart={(event: DragEvent<HTMLLIElement>) => { event.dataTransfer.effectAllowed = "move"; setDraggingId(lesson.id); }} onDragOver={(event) => { if (ordering) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }} onDrop={(event) => { event.preventDefault(); void dropLesson(lesson.id); }} onDragEnd={() => setDraggingId(null)} className={`rounded-lg border p-4 transition ${ordering ? "cursor-grab select-none border-blue-200 bg-blue-50/40 active:cursor-grabbing" : "border-slate-200"} ${draggingId === lesson.id ? "opacity-50" : "opacity-100"}`}>
-        <div className="flex items-start gap-3">{ordering && <div className="flex shrink-0 items-center gap-1"><GripVertical className="text-blue-500" size={19}/><div className="flex flex-col"><button type="button" aria-label={`Mover ${lesson.titulo} para cima`} disabled={lesson === visibleLessons[0] || savingOrder} onClick={() => void moveLesson(lesson.id, -1)} className="rounded text-blue-600 disabled:opacity-25"><ChevronUp size={16}/></button><button type="button" aria-label={`Mover ${lesson.titulo} para baixo`} disabled={lesson === visibleLessons.at(-1) || savingOrder} onClick={() => void moveLesson(lesson.id, 1)} className="rounded text-blue-600 disabled:opacity-25"><ChevronDown size={16}/></button></div></div>}<div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase text-blue-600">Aula {lesson.ordem} · {typeLabels[lesson.tipo ?? "video"]}</p><p className="mt-1 font-black text-slate-800">{lesson.titulo}</p><p className="mt-1 text-xs text-slate-500">{lesson.tipo === "video" ? formatDigitalDuration(lesson.duracao_segundos) : lesson.tipo === "pdf" ? lesson.pdf_anexo?.nome_arquivo ?? "PDF anexado" : `${lesson.questionario?.perguntas.length ?? 0} perguntas`}</p>{modules.length > 1 && <label className="mt-2 block text-xs">Mover aula para
-          <select aria-label={`Mover ${lesson.titulo} para o módulo`} value={lesson.id_modulo} disabled={moduleBusy}
-            onChange={event => { const target = event.target.value; void modifyModule(() => courseService.moveToModule(courseId, lesson.id, target)); }}>
-            {modules.map(module => <option key={module.id} value={module.id}>{module.titulo}</option>)}
-          </select></label>}{!ordering && <div className="mt-3 flex gap-2"><button type="button" aria-label={`Editar ${lesson.titulo}`} onClick={() => { setEditingId(lesson.id); setForm(toForm(lesson)); setError(""); }} className="inline-flex items-center gap-1 rounded-md border border-blue-200 px-2.5 py-1.5 text-xs font-bold text-blue-700"><Pencil size={14}/> Editar</button><button type="button" aria-label={`Excluir ${lesson.titulo}`} onClick={() => void remove(lesson)} disabled={deletingId === lesson.id} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-bold text-red-700"><Trash2 size={14}/> {deletingId === lesson.id ? "Excluindo..." : "Excluir"}</button></div>}</div></div>
-      </li>)}</ol>}
+    <aside aria-label="Estrutura do curso" className="h-fit rounded-lg border border-blue-100 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-black text-[#25304a]">Estrutura do curso</h2>
+        {lessons.length > 1 && <button type="button" onClick={() => { setOrdering((current) => !current); setDraggingId(null); }} disabled={savingOrder} aria-pressed={ordering} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${ordering ? "border-blue-600 bg-blue-600 text-white" : "border-blue-200 text-blue-700"}`}><ArrowUpDown size={15}/> {ordering ? "Concluir" : "Ordenar"}</button>}
+      </div>
+      {ordering && <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs font-semibold text-blue-800">Arraste ou use as setas para ordenar aulas dentro do mesmo módulo.</p>}
+      {loading ? <p className="mt-4 text-sm text-slate-500">Carregando aulas...</p> : modules.length === 0 ? <p className="mt-4 text-sm text-slate-500">Nenhum módulo cadastrado.</p> : <ul className="mt-4 space-y-0.5">{modules.map((module) => {
+        const moduleLessons = lessons.filter((lesson) => moduleIdOf(lesson) === module.id);
+        const expanded = !collapsedModules.includes(module.id);
+        const selected = activeModule?.id === module.id;
+        return <li key={module.id}>
+          <button type="button" aria-expanded={expanded} aria-controls={`module-lessons-${module.id}`} onClick={() => setCollapsedModules((current) => expanded ? [...current, module.id] : current.filter((id) => id !== module.id))} className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 ${selected ? "bg-blue-50" : ""}`}>
+            {expanded ? <ChevronDown size={15} className="shrink-0 text-slate-500" /> : <ChevronRight size={15} className="shrink-0 text-slate-500" />}
+            <span className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-800">{module.titulo}</span>
+            <span className="shrink-0 text-xs text-slate-400" aria-label={`${moduleLessons.length} ${moduleLessons.length === 1 ? "aula" : "aulas"}`}>{moduleLessons.length}</span>
+          </button>
+          {expanded && <div id={`module-lessons-${module.id}`} className="ml-4 border-l border-slate-200 pb-1 pl-4">
+            {!selected && <button type="button" onClick={() => { setSelectedModule(module.id); setModuleAction(null); setModuleError(""); reset(); }} disabled={saving || moduleBusy} className="my-1 rounded px-1 py-1 text-left text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50">+ Adicionar aula aqui</button>}
+            {moduleLessons.length === 0 ? <p className="px-1 py-1 text-xs text-slate-400">Nenhuma aula neste módulo.</p> : <ol aria-label={`Aulas de ${module.titulo}`} className="space-y-0.5">{moduleLessons.map((lesson, index) => <li key={lesson.id} draggable={ordering && !savingOrder} onDragStart={(event: DragEvent<HTMLLIElement>) => { event.dataTransfer.effectAllowed = "move"; setDraggingId(lesson.id); }} onDragOver={(event) => { if (ordering) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }} onDrop={(event) => { event.preventDefault(); void dropLesson(lesson.id); }} onDragEnd={() => setDraggingId(null)} className={`rounded-md px-1 py-2 hover:bg-slate-50 ${ordering ? "cursor-grab" : ""} ${draggingId === lesson.id ? "opacity-50" : ""}`}>
+              <div className="flex items-start gap-2">
+                {ordering && <div className="flex shrink-0 items-center gap-1"><GripVertical className="text-blue-500" size={17}/><div className="flex flex-col"><button type="button" aria-label={`Mover ${lesson.titulo} para cima`} disabled={index === 0 || savingOrder} onClick={() => void moveLesson(lesson.id, -1)} className="rounded text-blue-600 disabled:opacity-25"><ChevronUp size={16}/></button><button type="button" aria-label={`Mover ${lesson.titulo} para baixo`} disabled={index === moduleLessons.length - 1 || savingOrder} onClick={() => void moveLesson(lesson.id, 1)} className="rounded text-blue-600 disabled:opacity-25"><ChevronDown size={16}/></button></div></div>}
+                <FileText size={16} className="mt-0.5 shrink-0 text-slate-400" /><div className="min-w-0 flex-1"><p className="break-words text-sm font-medium text-slate-700">{lesson.titulo}</p><p className="mt-0.5 text-xs text-slate-400">{typeLabels[lesson.tipo ?? "video"]}{lesson.tipo === "video" ? ` · ${formatDigitalDuration(lesson.duracao_segundos)}` : ""}</p>
+                  {modules.length > 1 && <label className="mt-2 block text-xs text-slate-600">Mover aula para<select aria-label={`Mover ${lesson.titulo} para o módulo`} value={module.id} disabled={moduleBusy} onChange={event => { const target = event.target.value; void modifyModule(() => courseService.moveToModule(courseId, lesson.id, target)); }} className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs">{modules.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select></label>}
+                  {!ordering && <div className="mt-1 flex flex-wrap gap-3"><button type="button" aria-label={`Editar ${lesson.titulo}`} onClick={() => { setSelectedModule(module.id); setEditingId(lesson.id); setForm(toForm(lesson)); setError(""); }} className="inline-flex items-center gap-1 py-1 text-xs font-semibold text-blue-700"><Pencil size={13}/> Editar</button><button type="button" aria-label={`Excluir ${lesson.titulo}`} onClick={() => void remove(lesson)} disabled={deletingId === lesson.id} className="inline-flex items-center gap-1 py-1 text-xs font-semibold text-red-700"><Trash2 size={13}/> {deletingId === lesson.id ? "Excluindo..." : "Excluir"}</button></div>}
+                </div>
+              </div>
+            </li>)}</ol>}
+          </div>}
+          {!expanded && <div id={`module-lessons-${module.id}`} hidden />}
+        </li>;
+      })}</ul>}
       {savingOrder && <p className="mt-3 text-xs font-bold text-blue-700">Salvando nova ordem...</p>}
     </aside>
   </section>;

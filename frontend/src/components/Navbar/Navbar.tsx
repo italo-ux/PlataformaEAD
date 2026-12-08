@@ -152,73 +152,8 @@ function AuthenticatedNavigation({
 
   const labelClass = collapsed ? "lg:sr-only" : "";
 
-  return (
-    <div className={hideTopbar ? "h-0" : "h-[72px]"}>
-      {mobileOpen && (
-        <button
-          type="button"
-          className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"
-          onClick={closeMobile}
-          aria-label="Fechar menu lateral"
-        />
-      )}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col overflow-hidden bg-[#172033] text-white shadow-2xl transition-[width,transform] duration-300 lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        } ${collapsed ? "lg:w-[76px]" : "lg:w-[248px]"}`}
-        aria-label="Navegação principal"
-      >
-        <div
-          className={`flex h-[72px] shrink-0 items-center border-b border-white/10 px-3 ${collapsed ? "lg:justify-center" : "justify-between"}`}
-        >
-          <Link
-            to="/home"
-            onClick={closeMobile}
-            className={
-              "flex min-w-0 items-center rounded-xl px-1 py-2 " +
-              (collapsed ? "lg:hidden" : "")
-            }
-            aria-label="Ir para home"
-          >
-            <img
-              src={sidebarLogo}
-              alt="Inovação Barueri"
-              className="h-11 w-[176px] object-contain"
-            />
-          </Link>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setCollapsed((current) => !current)}
-              className="hidden h-10 w-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white lg:flex"
-              aria-label={
-                collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
-              }
-              aria-expanded={!collapsed}
-              title={
-                collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
-              }
-            >
-              {collapsed ? (
-                <PanelLeftOpen size={20} />
-              ) : (
-                <PanelLeftClose size={20} />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={closeMobile}
-              className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
-              aria-label="Fechar menu"
-            >
-              <X size={20} />
-            </button>
-          </div>
-        </div>
-
-        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
-          <div className={`px-3 pt-5 ${collapsed ? "lg:px-3" : ""}`}>
+  const navigationSection = (
+    <div className={`px-3 ${user.role === "admin" ? "pt-6" : "pt-5"} ${collapsed ? "lg:px-3" : ""}`}>
             <p
               className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
             >
@@ -278,8 +213,10 @@ function AuthenticatedNavigation({
               })}
             </nav>
           </div>
+  );
 
-          <div className="mt-6 px-3">
+  const areaSection = (
+    <div className={`px-3 ${user.role === "admin" ? "pt-5" : "mt-6"}`}>
             <p
               className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
             >
@@ -408,8 +345,77 @@ function AuthenticatedNavigation({
               )}
             </div>
           </div>
+  );
 
-          <div
+  return (
+    <div className={hideTopbar ? "h-0" : "h-[72px]"}>
+      {mobileOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"
+          onClick={closeMobile}
+          aria-label="Fechar menu lateral"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col overflow-hidden bg-[#172033] text-white shadow-2xl transition-[width,transform] duration-300 lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } ${collapsed ? "lg:w-[76px]" : "lg:w-[248px]"}`}
+        aria-label="Navegação principal"
+      >
+        <div
+          className={`flex h-[72px] shrink-0 items-center border-b border-white/10 px-3 ${collapsed ? "lg:justify-center" : "justify-between"}`}
+        >
+          <Link
+            to="/home"
+            onClick={closeMobile}
+            className={
+              "flex min-w-0 items-center rounded-xl px-1 py-2 " +
+              (collapsed ? "lg:hidden" : "")
+            }
+            aria-label="Ir para home"
+          >
+            <img
+              src={sidebarLogo}
+              alt="Inovação Barueri"
+              className="h-11 w-[176px] object-contain"
+            />
+          </Link>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCollapsed((current) => !current)}
+              className="hidden h-10 w-10 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white lg:flex"
+              aria-label={
+                collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
+              }
+              aria-expanded={!collapsed}
+              title={
+                collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
+              }
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={20} />
+              ) : (
+                <PanelLeftClose size={20} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={closeMobile}
+              className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+              aria-label="Fechar menu"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {user.role === "admin" ? <>{areaSection}{navigationSection}</> : <>{navigationSection}{areaSection}</>}
+
+          {user.role !== "admin" && <div
             className={`mx-3 mb-5 rounded-2xl border border-white/10 bg-white/5 p-4 ${collapsed ? "lg:hidden" : ""}`}
           >
             {(user.role === "aluno" || user.role === "funcionario") ? (
@@ -452,12 +458,8 @@ function AuthenticatedNavigation({
                     : `${courseCount} cursos · ${draftCount ?? 0} rascunhos`}
                 </p>
               </>
-            ) : (
-              <p className="text-xs text-slate-400">
-                Gerencie sua plataforma pelo perfil.
-              </p>
-            )}
-          </div>
+            ) : null}
+          </div>}
         </div>
         <div className="shrink-0 border-t border-white/10 p-3">
           <div

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import CourseLessonsEditor from "../components/CourseLessonsEditor";
@@ -11,12 +11,20 @@ import courseService, {
 } from "../services/courseService";
 import journeyService, { type CourseJourney } from "../services/journeyService";
 import { AuthProvider } from "../context/AuthContext";
+import certificateService from "../services/certificateService";
 
 vi.mock("../components/Navbar/Navbar", () => ({ default: () => null }));
 vi.mock("../components/Footer/Footer", () => ({ default: () => null }));
 vi.mock("../components/TrackedYoutubePlayer", () => ({
   default: () => <div data-testid="tracked-youtube-player" />,
 }));
+vi.mock("../components/YoutubeDurationPreview", async () => {
+  const { useEffect } = await import("react");
+  return { default: ({ videoUrl, onDuration }: { videoUrl: string; onDuration?: (seconds: number) => void }) => {
+    useEffect(() => { if (videoUrl === "https://youtu.be/dQw4w9WgXcQ") onDuration?.(600); }, [videoUrl]);
+    return <div>Prévia do vídeo</div>;
+  } };
+});
 
 const courseId = "11111111-1111-4111-8111-111111111111";
 const lesson: Aula = {
@@ -97,6 +105,61 @@ afterEach(() => {
 });
 
 describe("CourseLessonsEditor", () => {
+  it("exibe as aulas agrupadas em módulos que podem ser recolhidos", async () => {
+    vi.mocked(courseService.listModules).mockResolvedValue([
+      { id: "intro", titulo: "Introdução", ordem: 1 },
+      { id: "practice", titulo: "Prática", ordem: 2 },
+    ]);
+    vi.spyOn(courseService, "listLessons").mockResolvedValue([
+      { ...lesson, id_modulo: "intro" },
+      { ...lesson, id: "lesson2", titulo: "Exercício", id_modulo: "practice", ordem: 2 },
+    ]);
+    render(<CourseLessonsEditor courseId={courseId} />);
+    expect(within(await screen.findByRole("list", { name: "Aulas de Introdução" })).getByText("Aula inicial")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Aulas de Prática" })).getByText("Exercício")).toBeTruthy();
+    const user = userEvent.setup();
+    const heading = screen.getByRole("button", { name: /Introdução/ });
+    await user.click(heading);
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Aulas de Introdução" })).toBeNull();
+    expect(screen.getByRole("list", { name: "Aulas de Prática" })).toBeTruthy();
+    await user.click(heading);
+    expect(screen.getByRole("list", { name: "Aulas de Introdução" })).toBeTruthy();
+  });
+  it("cria, renomeia e exclui módulos usando controles na página", async () => {
+    const first = { id: "module1", titulo: "Módulo 1", ordem: 1 };
+    const second = { id: "module2", titulo: "Módulo novo", ordem: 2 };
+    const renamed = { ...second, titulo: "Módulo atualizado" };
+    vi.mocked(courseService.listModules)
+      .mockResolvedValueOnce([first])
+      .mockResolvedValueOnce([first, second])
+      .mockResolvedValueOnce([first, renamed])
+      .mockResolvedValue([first]);
+    vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
+    const create = vi.spyOn(courseService, "createModule").mockResolvedValue(second);
+    const rename = vi.spyOn(courseService, "renameModule").mockResolvedValue(renamed);
+    const remove = vi.spyOn(courseService, "deleteModule").mockResolvedValue(undefined);
+    render(<CourseLessonsEditor courseId={courseId} />);
+    const user = userEvent.setup();
+    await screen.findByRole("option", { name: "Módulo 1" });
+    await user.click(screen.getByRole("button", { name: "Adicionar módulo" }));
+    await user.click(screen.getByRole("button", { name: "Salvar módulo" }));
+    expect(screen.getByText("Informe o nome do módulo.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Nome do novo módulo"), "Módulo novo{Enter}");
+    await waitFor(() => expect(create).toHaveBeenCalledWith(courseId, "Módulo novo"));
+    await screen.findByRole("option", { name: "Módulo novo" });
+    await user.click(screen.getByRole("button", { name: "Renomear módulo" }));
+    const name = screen.getByLabelText("Nome do módulo");
+    await user.clear(name);
+    await user.type(name, "Módulo atualizado");
+    await user.click(screen.getByRole("button", { name: "Salvar módulo" }));
+    await waitFor(() => expect(rename).toHaveBeenCalledWith(courseId, "module2", "Módulo atualizado"));
+    await screen.findByRole("option", { name: "Módulo atualizado" });
+    await user.click(screen.getByRole("button", { name: "Excluir módulo vazio" }));
+    expect(remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(courseId, "module2"));
+  });
   it("move uma aula e a exibe apenas no módulo de destino", async () => {
     const groups = [
       { id: "intro", titulo: "Introdução", ordem: 1 },
@@ -110,7 +173,7 @@ describe("CourseLessonsEditor", () => {
     render(<CourseLessonsEditor courseId={courseId} />);
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Mover Aula inicial para o módulo"), "practice");
-    await screen.findByText("Nenhuma aula cadastrada.");
+    await screen.findByText("Nenhuma aula neste módulo.");
     expect(move).toHaveBeenCalledWith(courseId, lesson.id, "practice");
     await user.selectOptions(screen.getByLabelText("Módulo", { exact: true }), "practice");
     expect(screen.getByText(lesson.titulo)).toBeTruthy();
@@ -119,7 +182,7 @@ describe("CourseLessonsEditor", () => {
   it("limpa erro de PDF ao trocar para questionário", async () => {
     vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
     render(<CourseLessonsEditor courseId={courseId} />);
-    await screen.findByText(/Nenhuma aula cadastrada/);
+    await screen.findByText(/Nenhuma aula neste módulo/);
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "PDF" }));
@@ -148,7 +211,7 @@ describe("CourseLessonsEditor", () => {
       .mockResolvedValueOnce([pdfLesson]);
     const createLesson = vi.spyOn(courseService, "createLesson").mockResolvedValue(pdfLesson);
     render(<CourseLessonsEditor courseId={courseId} />);
-    await screen.findByText(/Nenhuma aula cadastrada/);
+    await screen.findByText(/Nenhuma aula neste módulo/);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "PDF" }));
     await user.type(screen.getByLabelText("Título da aula"), "Leia o material");
@@ -173,7 +236,7 @@ describe("CourseLessonsEditor", () => {
       .spyOn(courseService, "createLesson")
       .mockResolvedValue(lesson);
     render(<CourseLessonsEditor courseId={courseId} />);
-    await screen.findByText(/Nenhuma aula cadastrada/);
+    await screen.findByText(/Nenhuma aula neste módulo/);
 
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Título da aula"), lesson.titulo);
@@ -181,7 +244,9 @@ describe("CourseLessonsEditor", () => {
       screen.getByLabelText("URL do vídeo no YouTube"),
       lesson.url_video!,
     );
-    await user.type(screen.getByLabelText("Duração do vídeo (MM:SS)"), "10:00");
+    const duration = screen.getByLabelText("Duração do vídeo (MM:SS)") as HTMLInputElement;
+    await waitFor(() => expect(duration.value).toBe("10:00"));
+    expect(duration.readOnly).toBe(true);
     await user.type(
       screen.getByLabelText("Descrição da aula"),
       lesson.descricao!,
@@ -202,6 +267,24 @@ describe("CourseLessonsEditor", () => {
       await screen.findByText("Aula adicionada com sucesso."),
     ).toBeTruthy();
     expect(screen.getByText(lesson.titulo)).toBeTruthy();
+  });
+
+  it("não salva vídeo sem duração automática e limpa a duração ao trocar o link", async () => {
+    vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
+    const create = vi.spyOn(courseService, "createLesson");
+    render(<CourseLessonsEditor courseId={courseId} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Título da aula"), "Aula de teste");
+    const url = screen.getByLabelText("URL do vídeo no YouTube");
+    await user.type(url, lesson.url_video!);
+    const duration = screen.getByLabelText("Duração do vídeo (MM:SS)") as HTMLInputElement;
+    await waitFor(() => expect(duration.value).toBe("10:00"));
+    await user.clear(url);
+    await user.type(url, "https://youtu.be/abcdefghijk");
+    expect(duration.value).toBe("");
+    await user.click(screen.getByRole("button", { name: "Adicionar aula" }));
+    expect(await screen.findByText(/A duração ainda não foi obtida/)).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("edits and deletes an existing lesson", async () => {
@@ -252,7 +335,7 @@ describe("CourseLessonsEditor", () => {
       new Error("Falha ao salvar aula."),
     );
     render(<CourseLessonsEditor courseId={courseId} />);
-    await screen.findByText(/Nenhuma aula cadastrada/);
+    await screen.findByText(/Nenhuma aula neste módulo/);
 
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Título da aula"), lesson.titulo);
@@ -260,7 +343,7 @@ describe("CourseLessonsEditor", () => {
       screen.getByLabelText("URL do vídeo no YouTube"),
       lesson.url_video!,
     );
-    await user.type(screen.getByLabelText("Duração do vídeo (MM:SS)"), "10:00");
+    await waitFor(() => expect((screen.getByLabelText("Duração do vídeo (MM:SS)") as HTMLInputElement).value).toBe("10:00"));
     await user.click(screen.getByRole("button", { name: "Adicionar aula" }));
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Falha ao salvar aula.",
@@ -361,6 +444,53 @@ describe("CourseLessonsEditor", () => {
 });
 
 describe("ProfessorCourseCreatePage", () => {
+  it("configura certificado e público nas respectivas etapas e salva as escolhas antes de publicar", async () => {
+    vi.spyOn(courseService, "getCourse").mockResolvedValue(course);
+    vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
+    vi.spyOn(certificateService, "listTemplates").mockResolvedValue([{
+      id: "modelo-1", name: "Modelo de teste", eyebrow: "", title: "", body: "",
+      signature: "", primaryColor: "", accentColor: "", isDefault: false, logos: [], signatures: [],
+    }]);
+    const update = vi.spyOn(courseService, "updateCourse").mockResolvedValue(course);
+    const publish = vi.spyOn(courseService, "publishCourse").mockResolvedValue({ ...course, status: "publicado" });
+    render(
+      <MemoryRouter initialEntries={[`/courses/${courseId}/editar`]}>
+        <Routes><Route path="/courses/:courseId/editar" element={<ProfessorCourseCreatePage />} /><Route path="/courses" element={<LocationMarker />} /></Routes>
+      </MemoryRouter>,
+    );
+    const user = userEvent.setup();
+    await screen.findByLabelText("Nome do curso");
+    expect(screen.queryByLabelText("Modelo de certificado")).toBeNull();
+    expect(screen.queryByLabelText("Público do curso")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Próxima etapa: certificado/ }));
+    await user.selectOptions(screen.getByLabelText("Modelo de certificado"), "modelo-1");
+    await user.click(screen.getByRole("button", { name: "Salvar certificado" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(courseId, { certificado_id: "modelo-1" }));
+    expect(await screen.findByLabelText("Público do curso")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Próxima etapa: público/ })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Público do curso"), "funcionarios");
+    await user.click(screen.getByRole("button", { name: "Salvar público" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(courseId, { publico_alvo: "funcionarios" }));
+    await user.click(screen.getByRole("button", { name: "Publicar curso" }));
+    await waitFor(() => expect(publish).toHaveBeenCalledWith(courseId));
+    expect(update).toHaveBeenLastCalledWith(courseId, { certificado_id: "modelo-1", publico_alvo: "funcionarios" });
+    expect(await screen.findByRole("dialog", { name: "Curso publicado!" })).toBeTruthy();
+    expect(screen.getByText("Curso publicado e disponível para matrícula.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("/courses")).toBeTruthy();
+  });
+
+  it("não apresenta conclusão quando a publicação falha", async () => {
+    vi.spyOn(courseService, "getCourse").mockResolvedValue(course);
+    vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
+    vi.spyOn(courseService, "updateCourse").mockResolvedValue(course);
+    vi.spyOn(courseService, "publishCourse").mockRejectedValue(new Error("Adicione uma aula antes de publicar."));
+    render(<MemoryRouter initialEntries={[`/courses/${courseId}/editar`]}><Routes><Route path="/courses/:courseId/editar" element={<ProfessorCourseCreatePage />} /></Routes></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Publicar curso" }));
+    expect(await screen.findByText("Adicione uma aula antes de publicar.")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Curso publicado!" })).toBeNull();
+  });
   it("does not open the editor for another professor's draft", async () => {
     vi.spyOn(courseService, "getCourse").mockRejectedValue(
       new Error("Curso não encontrado"),

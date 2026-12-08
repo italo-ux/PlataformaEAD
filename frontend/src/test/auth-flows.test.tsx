@@ -323,8 +323,16 @@ describe("Persistent profile and administrative users", () => {
     respondSequence(completeAccount);
     render(<AuthProvider><MemoryRouter><ProfilePage /></MemoryRouter></AuthProvider>);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Apagar minha conta" }));
+    const open = await screen.findByRole("button", { name: "Excluir minha conta" });
+    await user.click(open);
+    expect(screen.getByRole("dialog", { name: "Excluir minha conta" })).toBeTruthy();
+    await user.type(screen.getByLabelText("Senha atual"), "senha-de-teste");
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog", { name: "Excluir minha conta" })).toBeNull();
+    expect(document.activeElement).toBe(open);
+    await user.click(open);
+    expect((screen.getByLabelText("Senha atual") as HTMLInputElement).value).toBe("");
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("button", { name: "Apagar definitivamente" })).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
     expect(localStorage.getItem("token")).toBe("jwt-test-token");
