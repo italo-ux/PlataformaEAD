@@ -445,7 +445,7 @@ describe("CourseLessonsEditor", () => {
 
 describe("ProfessorCourseCreatePage", () => {
   it("configura certificado e público nas respectivas etapas e salva as escolhas antes de publicar", async () => {
-    vi.spyOn(courseService, "getCourse").mockResolvedValue(course);
+    vi.spyOn(courseService, "getCourse").mockResolvedValue({ ...course, carga_horaria: 2 });
     vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
     vi.spyOn(certificateService, "listTemplates").mockResolvedValue([{
       id: "modelo-1", name: "Modelo de teste", eyebrow: "", title: "", body: "",
@@ -482,7 +482,7 @@ describe("ProfessorCourseCreatePage", () => {
   });
 
   it("não apresenta conclusão quando a publicação falha", async () => {
-    vi.spyOn(courseService, "getCourse").mockResolvedValue(course);
+    vi.spyOn(courseService, "getCourse").mockResolvedValue({ ...course, carga_horaria: 2 });
     vi.spyOn(courseService, "listLessons").mockResolvedValue([]);
     vi.spyOn(courseService, "updateCourse").mockResolvedValue(course);
     vi.spyOn(courseService, "publishCourse").mockRejectedValue(new Error("Adicione uma aula antes de publicar."));

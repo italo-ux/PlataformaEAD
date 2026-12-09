@@ -21,7 +21,13 @@ import CertificateTemplatesPage from "./pages/CertificateTemplatesPage";
 
 function EntryPage() {
   const { search, hash } = useLocation();
-  const trailId = new URLSearchParams(search).get("trilha");
+  const params = new URLSearchParams(search);
+  const courseId = params.get("editarCurso");
+  if (courseId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(courseId)) {
+    params.delete("editarCurso");
+    return <Navigate replace to={{ pathname: `/courses/${courseId}/editar`, search: params.toString(), hash }} />;
+  }
+  const trailId = params.get("trilha");
   if (trailId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trailId)) {
     return <Navigate replace to={`/trilhas/${trailId}${hash}`} />;
   }

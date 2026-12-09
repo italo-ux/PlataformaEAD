@@ -71,6 +71,9 @@ export default function ProfessorCourseCreatePage() {
   const [courseStatus, setCourseStatus] = useState<"rascunho" | "publicado" | "arquivado">(
     "rascunho",
   );
+  const [publicationError, setPublicationError] = useState("");
+  const [savedHours, setSavedHours] = useState<number | null>(null);
+  const needsHours = !savedHours || savedHours !== Number(form.carga_horaria);
   const [publishing, setPublishing] = useState(false);
   const [unavailableVideos, setUnavailableVideos] = useState<Array<{ id: string; titulo: string }>>([]);
   const [validationPending, setValidationPending] = useState(false);
@@ -113,6 +116,7 @@ export default function ProfessorCourseCreatePage() {
           publico_alvo: course.publico_alvo ?? "geral",
           certificado_id: course.certificado_id ?? "",
         });
+        setSavedHours(course.carga_horaria);
         setCourseStatus(course.status);
         setUnavailableVideos(course.videos_indisponiveis ?? []);
         setValidationPending(Boolean(course.validacao_pendente));
@@ -210,7 +214,8 @@ export default function ProfessorCourseCreatePage() {
 
     try {
       if (isEditing && courseId) {
-        await courseService.updateCourse(courseId, payload);
+        const updated = await courseService.updateCourse(courseId, payload);
+        setSavedHours(updated.carga_horaria);
         setStatus("Curso atualizado com sucesso.");
       } else {
         const course = await courseService.createCourse(payload);
@@ -229,6 +234,8 @@ export default function ProfessorCourseCreatePage() {
 
   const handlePublish = async () => {
     if (!courseId) return;
+    if (needsHours) return;
+    setPublicationError("");
     setPublishing(true);
     setError("");
     setStatus("");
@@ -244,7 +251,7 @@ export default function ProfessorCourseCreatePage() {
       window.dispatchEvent(new Event("ead.sidebar.refresh"));
       setPublicationComplete(true);
     } catch (reason) {
-      setError(
+      setPublicationError(
         reason instanceof Error
           ? reason.message
           : "Não foi possível publicar o curso.",
@@ -600,14 +607,17 @@ export default function ProfessorCourseCreatePage() {
                       ? "Curso temporariamente indisponível. Confira as URLs na etapa Aulas."
                       : courseStatus === "publicado"
                         ? "Curso publicado. As aulas e os módulos estão bloqueados para edição."
-                      : "Publique após informar a carga horária e cadastrar pelo menos uma aula."}
+                      : needsHours
+                        ? "Informe a carga horária em horas inteiras acima de zero e clique em Salvar alterações antes de publicar."
+                        : "Publique após cadastrar pelo menos uma aula."}
                   </p>
                 </div>
+                {publicationError && <p role="alert" className="text-sm font-semibold text-red-700">{publicationError}</p>}
                 {courseStatus === "rascunho" && (
                   <button
                     type="button"
                     onClick={handlePublish}
-                    disabled={publishing}
+                    disabled={publishing || needsHours || saving}
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 font-bold text-white disabled:opacity-60"
                   >
                     <Rocket size={18} />
