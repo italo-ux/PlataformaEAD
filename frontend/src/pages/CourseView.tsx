@@ -646,7 +646,7 @@ export default function CourseView() {
                   )}
                 </article>
 
-                <aside className="sticky top-24 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-lg shadow-slate-200/60">
+                <aside className="self-start overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-lg shadow-slate-200/60">
                   <div className="bg-[#172033] px-5 py-5 text-white">
                     <div className="flex items-center justify-between gap-3">
                       <div>
