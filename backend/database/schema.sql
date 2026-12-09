@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS aula_pdfs (
 CREATE TABLE IF NOT EXISTS questionarios (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_aula UUID NOT NULL UNIQUE,
-    nota_minima NUMERIC(5,2) NOT NULL DEFAULT 70 CHECK (nota_minima = 70),
+    nota_minima NUMERIC(5,2) NOT NULL DEFAULT 70 CONSTRAINT "CHK_questionario_nota_minima" CHECK (nota_minima BETWEEN 0 AND 100 AND mod(nota_minima, 10) = 0),
     max_tentativas INTEGER,
     pontos_base INTEGER NOT NULL DEFAULT 0 CHECK (pontos_base >= 0),
     created_at TIMESTAMPTZ DEFAULT NOW(),

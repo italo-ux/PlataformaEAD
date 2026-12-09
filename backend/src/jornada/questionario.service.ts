@@ -11,7 +11,6 @@ import { Certificado } from '../certificados/certificado.entity';
 import { CertificateIssuanceService } from '../certificados/certificate-issuance.service';
 import { AulaTipo } from '../cursos/aula.entity';
 import { CursosService } from '../cursos/cursos.service';
-import { QUIZ_PASS_PERCENTAGE } from '../cursos/quiz-policy';
 import {
   Questionario,
   RespostaQuestionario,
@@ -201,7 +200,7 @@ export class QuestionarioService {
       const rawPercentage =
         possiblePoints > 0 ? (earnedPoints / possiblePoints) * 100 : 0;
       const percentage = Math.floor(rawPercentage * 100) / 100;
-      const approved = rawPercentage >= QUIZ_PASS_PERCENTAGE;
+      const approved = rawPercentage >= Number(quiz.nota_minima);
       const attempt = await manager.save(
         manager.create(TentativaQuestionario, {
           id_questionario: quiz.id,

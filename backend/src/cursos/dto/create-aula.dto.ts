@@ -5,7 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
-  IsNumber,
+  IsDivisibleBy,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -15,10 +15,8 @@ import {
   Min,
   ArrayMinSize,
   ValidateNested,
-  Equals,
 } from 'class-validator';
 import { AulaTipo } from '../aula.entity';
-import { QUIZ_PASS_PERCENTAGE } from '../quiz-policy';
 
 export class AlternativaQuestionarioDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -46,11 +44,10 @@ export class PerguntaQuestionarioDto {
 }
 
 export class QuestionarioDto {
-  @Type(() => Number)
-  @IsNumber()
-  @Equals(QUIZ_PASS_PERCENTAGE, {
-    message: `nota_minima deve ser ${QUIZ_PASS_PERCENTAGE}`,
-  })
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  @IsDivisibleBy(10)
   nota_minima!: number;
 
   @IsOptional()

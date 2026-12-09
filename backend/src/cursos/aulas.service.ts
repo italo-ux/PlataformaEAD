@@ -22,7 +22,6 @@ import { CreateAulaDto } from './dto/create-aula.dto';
 import { UpdateAulaDto } from './dto/update-aula.dto';
 import { Matricula } from '../jornada/matricula.entity';
 import { extractYoutubeVideoId } from './youtube-video.util';
-import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
 import { Curso, CursoStatus } from './curso.entity';
 import { YoutubeVideoValidationService } from './youtube-video-validation.service';
 import { AulaPdf } from './aula-pdf.entity';
@@ -497,7 +496,7 @@ export class AulasService {
     const questionario = await manager.save(
       manager.create(Questionario, {
         id_aula: aula.id,
-        nota_minima: QUIZ_PASS_PERCENTAGE,
+        nota_minima: input.nota_minima,
         max_tentativas: null,
         pontos_base: input.pontos_base ?? 0,
       }),

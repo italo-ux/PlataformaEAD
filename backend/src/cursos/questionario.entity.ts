@@ -16,7 +16,7 @@ import { Matricula } from '../jornada/matricula.entity';
 import { QUIZ_PASS_PERCENTAGE } from './quiz-policy';
 
 @Entity('questionarios')
-@Check('CHK_questionario_nota_minima', `nota_minima = ${QUIZ_PASS_PERCENTAGE}`)
+@Check('CHK_questionario_nota_minima', 'nota_minima BETWEEN 0 AND 100 AND mod(nota_minima, 10) = 0')
 export class Questionario {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'uuid', unique: true }) id_aula!: string;

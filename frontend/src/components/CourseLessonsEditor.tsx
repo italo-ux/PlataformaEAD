@@ -36,7 +36,7 @@ function toForm(lesson: Aula): FormState {
   return {
     titulo: lesson.titulo, descricao: lesson.descricao ?? "", tipo: lesson.tipo ?? "video",
     url_video: lesson.url_video ?? "", duracao: lesson.duracao_segundos ? formatDigitalDuration(lesson.duracao_segundos) : "",
-    nota_minima: String(QUIZ_PASS_PERCENTAGE),
+    nota_minima: String(lesson.questionario?.nota_minima ?? QUIZ_PASS_PERCENTAGE),
     max_tentativas: "",
     pontos_base: String(lesson.questionario?.pontos_base ?? 0),
     perguntas: lesson.questionario?.perguntas.map((question) => ({ ...question, alternativas: question.alternativas.map((alternative) => ({ ...alternative })) })) ?? [newQuestion()],
@@ -61,7 +61,7 @@ function toPayload(form: FormState): AulaInput {
       if (question.alternativas.filter((item) => item.correta).length !== 1) throw new Error(`Selecione uma alternativa correta na pergunta ${index + 1}.`);
     });
     payload.questionario = {
-      nota_minima: QUIZ_PASS_PERCENTAGE, max_tentativas: null,
+      nota_minima: Number(form.nota_minima), max_tentativas: null,
       pontos_base: Number(form.pontos_base || 0),
       perguntas: form.perguntas.map((question) => ({ enunciado: question.enunciado.trim(), pontos: Number(question.pontos), alternativas: question.alternativas.map((item) => ({ texto: item.texto.trim(), correta: item.correta })) })),
     };
@@ -167,7 +167,7 @@ export default function CourseLessonsEditor({
   }, [fetchStructure]);
 
   const reset = () => { setFailedPreview(""); setEditingId(null); setForm(emptyForm()); };
-  const change = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const { name, value } = event.target; if (name === "url_video") setFailedPreview(""); setForm((current) => ({ ...current, [name]: value, ...(name === "url_video" ? { duracao: "" } : {}) })); };
+  const change = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { const { name, value } = event.target; if (name === "url_video") setFailedPreview(""); setForm((current) => ({ ...current, [name]: value, ...(name === "url_video" ? { duracao: "" } : {}) })); };
   const updateQuestion = (index: number, patch: Partial<PerguntaQuestionario>) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((item, i) => i === index ? { ...item, ...patch } : item) }));
   const updateAlternative = (qi: number, ai: number, texto: string) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((question, i) => i !== qi ? question : { ...question, alternativas: question.alternativas.map((alternative, j) => j === ai ? { ...alternative, texto } : alternative) }) }));
   const setCorrect = (qi: number, ai: number) => setForm((current) => ({ ...current, perguntas: current.perguntas.map((question, i) => i !== qi ? question : { ...question, alternativas: question.alternativas.map((alternative, j) => ({ ...alternative, correta: j === ai })) }) }));
@@ -342,7 +342,9 @@ export default function CourseLessonsEditor({
         {form.pdfName && !form.pdfFile && <p className="text-sm text-slate-600">PDF atual: {form.pdfName}. Selecione outro arquivo somente se quiser substituí-lo.</p>}
         {form.pdfFile && <p className="text-sm text-slate-600">Selecionado: {form.pdfFile.name}</p>}
       </div> : form.tipo === "link" || form.tipo === "imagem" ? <label className="block text-sm font-bold text-[#25304a]">{form.tipo === "link" ? "URL do link" : "URL da imagem"}<input name="url_video" type="url" value={form.url_video} onChange={change} className={fieldClass} required/></label> : <div className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-3"><label className="text-sm font-bold text-[#25304a]">Nota mínima (%)<input aria-label="Nota mínima (%)" type="number" value={QUIZ_PASS_PERCENTAGE} readOnly className={`${fieldClass} bg-slate-100`}/></label><p className="text-sm font-bold text-[#25304a]">Tentativas ilimitadas</p><label className="text-sm font-bold text-[#25304a]">Pontos bônus<input name="pontos_base" type="number" min="0" value={form.pontos_base} onChange={change} className={fieldClass}/></label></div>
+        <div className="grid gap-4 sm:grid-cols-3"><label className="text-sm font-bold text-[#25304a]">Nota mínima (%)<select name="nota_minima" value={form.nota_minima} onChange={change} className={fieldClass}>
+          {Array.from({ length: 11 }, (_, i) => i * 10).map((nota) => <option key={nota} value={nota}>{nota}%</option>)}
+        </select></label><p className="text-sm font-bold text-[#25304a]">Tentativas ilimitadas</p><label className="text-sm font-bold text-[#25304a]">Pontos bônus<input name="pontos_base" type="number" min="0" value={form.pontos_base} onChange={change} className={fieldClass}/></label></div>
         {form.perguntas.map((question, qi) => <fieldset key={qi} className="rounded-2xl border border-slate-200 bg-slate-50 p-5"><div className="flex items-center justify-between"><legend className="font-black text-[#25304a]">Pergunta {qi + 1}</legend>{form.perguntas.length > 1 && <button type="button" onClick={() => setForm((current) => ({ ...current, perguntas: current.perguntas.filter((_, i) => i !== qi) }))} className="text-sm font-bold text-red-600">Remover pergunta</button>}</div>
           <label className="mt-4 block text-sm font-bold text-[#25304a]">Enunciado<textarea aria-label={`Enunciado da pergunta ${qi + 1}`} value={question.enunciado} onChange={(event) => updateQuestion(qi, { enunciado: event.target.value })} className={`${fieldClass} min-h-20`} required/></label>
           <label className="mt-4 block max-w-36 text-sm font-bold text-[#25304a]">Pontos<input type="number" min="1" value={question.pontos} onChange={(event) => updateQuestion(qi, { pontos: Number(event.target.value) })} className={fieldClass}/></label>

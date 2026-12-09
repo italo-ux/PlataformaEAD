@@ -35,7 +35,7 @@ describe('QuestionarioService', () => {
     ],
   };
 
-  function setup(previousAttempts: number) {
+  function setup(previousAttempts: number, notaMinima = 70) {
     const lessonProgress = {
       id_aula: '88888888-8888-4888-8888-888888888888',
       concluida: false,
@@ -55,7 +55,7 @@ describe('QuestionarioService', () => {
     const quizRepository = {
       findOne: jest.fn().mockResolvedValue({
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-        nota_minima: 70,
+        nota_minima: notaMinima,
         max_tentativas: null,
         pontos_base: 0,
         perguntas: [questionOne, questionTwo],
@@ -138,6 +138,15 @@ describe('QuestionarioService', () => {
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(context.dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([[0, true], [80, false], [100, false]] as const)('aplica a nota mínima %i', async (nota, aprovado) => {
+    const context = setup(0, nota);
+    const result = await context.service.submit(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      context.lessonProgress.id_aula, answers(false, false), actor,
+    );
+    expect(result.aprovado).toBe(aprovado);
   });
 
   it('aprova com 70% e não revela o gabarito', async () => {

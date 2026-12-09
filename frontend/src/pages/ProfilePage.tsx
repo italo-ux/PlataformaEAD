@@ -664,13 +664,12 @@ export default function ProfilePage() {
                   </button>
                 </div>
               </form>
+              <div className="mx-auto mt-5 flex max-w-3xl justify-end">
+                <button ref={deletionButtonRef} type="button" className="rounded-md px-2 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => setConfirmingDeletion(true)}>
+                  Excluir minha conta
+                </button>
+              </div>
             </section>
-
-            <div className="py-4">
-              <button ref={deletionButtonRef} type="button" className="rounded-lg bg-red-700 px-5 py-3 font-bold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => setConfirmingDeletion(true)}>
-                Excluir minha conta
-              </button>
-            </div>
             {confirmingDeletion && (
               <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDeletion(); }}>
                 <div ref={deletionDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-description" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl sm:p-8" onKeyDown={(event) => {
