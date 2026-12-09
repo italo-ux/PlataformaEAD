@@ -246,6 +246,11 @@ export default function AdminTrailManagement({
                       {trail.cursos.length === 1 ? "curso" : "cursos"}
                     </p>
                   </div>
+                  <a href={`/trilhas/${trail.id}#editar-cursos`}
+                    aria-label={`Editar cursos da trilha ${trail.nome}`}
+                    className="ml-auto rounded-md px-2 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50">
+                    Editar cursos
+                  </a>
                   <button
                     type="button"
                     onClick={() => remove(trail)}

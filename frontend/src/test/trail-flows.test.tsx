@@ -102,6 +102,32 @@ describe("Real trail flows", () => {
     ).toBeTruthy();
   });
 
+  it("adds a course to a populated trail and shows both after reopening", async () => {
+    const extra = { ...course, id: "44444444-4444-4444-8444-444444444444", nome: "Curso adicional" };
+    let saved = { ...trail, cursos: [course] };
+    vi.spyOn(trailService, "getTrail").mockImplementation(async () => saved);
+    vi.spyOn(courseService, "listCourses").mockResolvedValue([course, extra]);
+    const add = vi.spyOn(trailService, "addCourse").mockImplementation(async () => {
+      saved = { ...trail, cursos: [course, extra] };
+      return saved;
+    });
+    const open = () => render(<MemoryRouter initialEntries={[`/trilhas/${trail.id}`]}>
+      <Routes><Route path="/trilhas/:trailId" element={<TrailPage />} /></Routes>
+    </MemoryRouter>);
+    const view = open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Adicionar curso" }));
+    expect(await screen.findByRole("option", { name: extra.nome })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: course.nome })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Adicionar" }));
+    expect(await screen.findByRole("heading", { name: extra.nome })).toBeTruthy();
+    expect(add).toHaveBeenCalledWith(trail.id, extra.id);
+    view.unmount();
+    open();
+    expect(await screen.findByRole("heading", { name: course.nome })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: extra.nome })).toBeTruthy();
+  });
+
   it("loads a trail from the API and opens its real course UUID", async () => {
     vi.spyOn(trailService, "getTrail").mockResolvedValue(trail);
     render(
