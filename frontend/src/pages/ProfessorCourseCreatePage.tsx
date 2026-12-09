@@ -496,9 +496,9 @@ export default function ProfessorCourseCreatePage() {
             >
               <ol className="grid gap-4 md:grid-cols-3">
                 {([
-                  { id: "aulas", number: 1, title: "Adicionar aulas", description: "Cadastre e organize o conteúdo do curso.", Icon: ListVideo },
+                  { id: "aulas", number: 1, title: "Aulas", description: "Consulte o conteúdo do curso.", Icon: ListVideo },
                   { id: "certificado", number: 2, title: "Certificado", description: "Escolha o modelo de certificado do curso.", Icon: Award },
-                  { id: "publico", number: 3, title: "Definir público", description: "Escolha quem pode acessar o curso.", Icon: UsersRound },
+                  { id: "publico", number: 3, title: "Definir público", description: "Escolha quem pode se matricular.", Icon: UsersRound },
                 ] as const).map(({ id, number, title, description, Icon }) => (
                   <li key={id}>
                     <button
@@ -581,9 +581,9 @@ export default function ProfessorCourseCreatePage() {
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
                     {courseStatus === "publicado" && unavailableVideos.length > 0
-                      ? "Curso temporariamente indisponível. Corrija somente as URLs indicadas acima."
+                      ? "Curso temporariamente indisponível. Confira as URLs na etapa Aulas."
                       : courseStatus === "publicado"
-                        ? "Este curso está publicado, disponível para os alunos e bloqueado para edição."
+                        ? "Curso publicado. As aulas e os módulos estão bloqueados para edição."
                       : "Publique após informar a carga horária e cadastrar pelo menos uma aula."}
                   </p>
                 </div>

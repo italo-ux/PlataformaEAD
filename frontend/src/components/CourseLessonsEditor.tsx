@@ -267,7 +267,7 @@ export default function CourseLessonsEditor({
       <div className="rounded-lg border border-blue-100 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-sm font-bold uppercase text-blue-600">Conteúdo do curso</p>
         <h2 className="mt-1 text-2xl font-black text-[#25304a]">{mode === "repair" ? "Reparar vídeo indisponível" : "Curso publicado"}</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-600">{mode === "repair" ? "Por segurança, somente a URL dos vídeos marcados como indisponíveis pode ser alterada. A nova URL será validada antes de ser salva." : "Este curso está disponível para os alunos e não pode mais ser editado."}</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">{mode === "repair" ? "Por segurança, somente a URL dos vídeos marcados como indisponíveis pode ser alterada. A nova URL será validada antes de ser salva." : "As aulas e os módulos estão disponíveis apenas para consulta."}</p>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-100 p-4 text-sm font-semibold text-red-700">{error}</p>}
         {status && <p role="status" className="mt-5 rounded-lg bg-emerald-100 p-4 text-sm font-semibold text-emerald-700">{status}</p>}
         {mode === "repair" && editingId && <form onSubmit={submit} className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
