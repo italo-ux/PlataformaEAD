@@ -125,6 +125,14 @@ describe('CursosService', () => {
     await expect(service.findOne(expired.id, owner)).resolves.toMatchObject({ id: expired.id });
   });
 
+  it('preserva o acesso do aluno matriculado quando o curso passa a ser exclusivo para funcionários', async () => {
+    const restricted = { ...course(), status: CursoStatus.PUBLICADO, publico_alvo: 'funcionarios' };
+    repository.findOneBy.mockResolvedValue(restricted);
+    await expect(service.findOne(restricted.id, student)).rejects.toThrow(NotFoundException);
+    enrollmentsRepository.existsBy.mockResolvedValue(true);
+    await expect(service.findOne(restricted.id, student)).resolves.toMatchObject({ id: restricted.id });
+  });
+
   it('cria o curso atribuindo o usuário autenticado como proprietário', async () => {
     const createdCourse = course();
     repository.create.mockReturnValue(createdCourse);
@@ -187,20 +195,24 @@ describe('CursosService', () => {
     ).resolves.toEqual(existingCourse);
   });
 
-  it('bloqueia edição e exclusão comuns depois que o curso foi publicado', async () => {
+  it('permite editar os dados e o público, mas protege a carga horária e a exclusão após publicar', async () => {
     const publishedCourse = {
       ...course(),
       status: CursoStatus.PUBLICADO,
     };
     repository.findOneBy.mockResolvedValue(publishedCourse);
 
-    await expect(
-      service.update(publishedCourse.id, { nome: 'Alteração indevida' }, owner),
-    ).rejects.toBeInstanceOf(ConflictException);
+    const changes = { nome: 'Novo nome', publico_alvo: 'funcionarios' };
+    repository.merge.mockReturnValue({ ...publishedCourse, ...changes });
+    repository.save.mockResolvedValue({ ...publishedCourse, ...changes });
+    await expect(service.update(publishedCourse.id, changes, owner))
+      .resolves.toMatchObject(changes);
+    await expect(service.update(publishedCourse.id, { carga_horaria: 1 }, owner))
+      .rejects.toBeInstanceOf(ConflictException);
     await expect(
       service.remove(publishedCourse.id, owner),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(repository.save).toHaveBeenCalledTimes(1);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 

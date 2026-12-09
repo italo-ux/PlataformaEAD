@@ -104,7 +104,7 @@ export class CursosService {
 
     if (!actor) return curso;
     if (enrolled && curso.status === CursoStatus.ARQUIVADO) return curso;
-    const checked = await this.visibleCourses([curso], actor);
+    const checked = await this.visibleCourses([curso], actor, enrolled);
     if (checked.length === 0) {
       throw new NotFoundException('Curso não encontrado');
     }
@@ -328,9 +328,13 @@ export class CursosService {
     actor: AuthenticatedUser,
   ) {
     const curso = await this.findManageable(id, actor);
-    if (curso.status === CursoStatus.PUBLICADO) {
+    if (
+      curso.status !== CursoStatus.RASCUNHO &&
+      (updateCursoDto.carga_horaria !== undefined ||
+        updateCursoDto.disponibilidade_dias !== undefined)
+    ) {
       throw new ConflictException(
-        'Cursos publicados não podem ser editados. Corrija somente URLs de vídeos indisponíveis.',
+        'Carga horária e prazo de disponibilidade só podem ser editados em rascunhos.',
       );
     }
     await this.assertCertificateTemplate(updateCursoDto.certificado_id);
@@ -372,11 +376,11 @@ export class CursosService {
     }
   }
 
-  private async visibleCourses(courses: Curso[], actor: AuthenticatedUser) {
+  private async visibleCourses(courses: Curso[], actor: AuthenticatedUser, enrolled = false) {
     const accessible = courses.filter((course) =>
       (actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO)
         ? course.status === CursoStatus.PUBLICADO &&
-          !(actor.role === UserRole.ALUNO && course.publico_alvo === 'funcionarios') &&
+          (enrolled || actor.role !== UserRole.ALUNO || course.publico_alvo !== 'funcionarios') &&
           (course.disponibilidade_dias == null ||
             (course.publicado_em != null &&
               new Date(course.publicado_em).getTime() + course.disponibilidade_dias * 86400000 > Date.now()))
