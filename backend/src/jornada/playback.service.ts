@@ -374,7 +374,7 @@ export class PlaybackService {
         studentName: enrollment.usuario.name,
         courseName: enrollment.curso.nome,
         courseHours: enrollment.curso.carga_horaria ?? 0,
-            templateId: enrollment.curso.certificado_id,
+        templateId: enrollment.curso.certificado_id,
         completedAt: now,
       });
     } else {

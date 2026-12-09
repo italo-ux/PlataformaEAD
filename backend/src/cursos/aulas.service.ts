@@ -47,9 +47,10 @@ export class AulasService {
   ) {
     const tipo = createAulaDto.tipo ?? AulaTipo.VIDEO;
     this.validateContent(tipo, createAulaDto);
-    const video = tipo === AulaTipo.VIDEO
-      ? await this.validateLessonVideo(createAulaDto.url_video!)
-      : null;
+    const video =
+      tipo === AulaTipo.VIDEO
+        ? await this.validateLessonVideo(createAulaDto.url_video!)
+        : null;
     const pdf =
       tipo === AulaTipo.PDF
         ? await parsePdfAttachment(createAulaDto.pdf_arquivo!)
@@ -225,11 +226,12 @@ export class AulasService {
     actor: AuthenticatedUser,
   ) {
     const requestedType = updateAulaDto.url_video
-      ? updateAulaDto.tipo ?? (await this.findOne(cursoId, aulaId)).tipo
+      ? (updateAulaDto.tipo ?? (await this.findOne(cursoId, aulaId)).tipo)
       : undefined;
-    const video = requestedType === AulaTipo.VIDEO
-      ? await this.validateLessonVideo(updateAulaDto.url_video!)
-      : null;
+    const video =
+      requestedType === AulaTipo.VIDEO
+        ? await this.validateLessonVideo(updateAulaDto.url_video!)
+        : null;
     return this.dataSource!.transaction(async (manager) => {
       await lockEditableCourse(manager, cursoId, actor);
       const repo = manager.getRepository(Aula);
@@ -399,14 +401,17 @@ export class AulasService {
   private async validateLessonVideo(url: string) {
     const id = this.requireYoutubeVideoId(url);
     if (!(await this.youtubeValidation!.validateVideo(id))) {
-      throw new BadRequestException('Este vídeo não pode ser reproduzido aqui. Troque o link.');
+      throw new BadRequestException(
+        'Este vídeo não pode ser reproduzido aqui. Troque o link.',
+      );
     }
     const now = new Date();
     return {
       youtube_video_id: id,
       youtube_embeddable: true,
       youtube_validado_em: now,
-      youtube_proxima_validacao_em: this.youtubeValidation!.nextValidationAt(now),
+      youtube_proxima_validacao_em:
+        this.youtubeValidation!.nextValidationAt(now),
     };
   }
 

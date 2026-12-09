@@ -161,7 +161,8 @@ export class CertificateTemplatesService {
       relations: { assets: true },
     });
     if (!template) {
-      if (templateId) throw new NotFoundException('Modelo de certificado não encontrado.');
+      if (templateId)
+        throw new NotFoundException('Modelo de certificado não encontrado.');
       return { snapshot: { ...LEGACY_CERTIFICATE_TEMPLATE }, assets: [] };
     }
     const snapshot: CertificateTemplateSnapshot = {

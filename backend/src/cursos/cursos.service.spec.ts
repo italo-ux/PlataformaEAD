@@ -115,14 +115,34 @@ describe('CursosService', () => {
 
   it('restringe o acesso dos alunos ao fim do prazo de publicação', async () => {
     const now = Date.now();
-    const expired = { ...course(), status: CursoStatus.PUBLICADO, disponibilidade_dias: 1, publicado_em: new Date(now - 86400000) };
-    const active = { ...expired, id: 'active', publicado_em: new Date(now - 1000) };
-    const unlimited = { ...expired, id: 'unlimited', disponibilidade_dias: null };
+    const expired = {
+      ...course(),
+      status: CursoStatus.PUBLICADO,
+      disponibilidade_dias: 1,
+      publicado_em: new Date(now - 86400000),
+    };
+    const active = {
+      ...expired,
+      id: 'active',
+      publicado_em: new Date(now - 1000),
+    };
+    const unlimited = {
+      ...expired,
+      id: 'unlimited',
+      disponibilidade_dias: null,
+    };
     repository.find.mockResolvedValue([expired, active, unlimited]);
     repository.findOneBy.mockResolvedValue(expired);
-    expect((await service.findAll(student)).map((item) => item.id)).toEqual(['active', 'unlimited']);
-    await expect(service.findOne(expired.id, student)).rejects.toThrow(NotFoundException);
-    await expect(service.findOne(expired.id, owner)).resolves.toMatchObject({ id: expired.id });
+    expect((await service.findAll(student)).map((item) => item.id)).toEqual([
+      'active',
+      'unlimited',
+    ]);
+    await expect(service.findOne(expired.id, student)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(service.findOne(expired.id, owner)).resolves.toMatchObject({
+      id: expired.id,
+    });
   });
 
   it('cria o curso atribuindo o usuário autenticado como proprietário', async () => {

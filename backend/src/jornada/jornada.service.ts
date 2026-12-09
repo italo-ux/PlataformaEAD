@@ -124,7 +124,6 @@ export class JornadaService {
 
     const summaries = await Promise.all(
       enrollments.map(async (enrollment) => {
-        // Se o curso foi deletado ou se o status dele for ARQUIVADO, removemos da home
         if (
           !enrollment.curso ||
           enrollment.curso.status === CursoStatus.ARQUIVADO
@@ -138,7 +137,6 @@ export class JornadaService {
             actor,
           );
 
-          // Se o serviço de cursos retornar arquivado, ignoramos também
           if (course.status === CursoStatus.ARQUIVADO) {
             return null;
           }

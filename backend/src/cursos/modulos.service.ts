@@ -42,7 +42,7 @@ export async function normalizeLessons(
   await manager.query(
     `WITH ordered AS (
     SELECT a.id, row_number() OVER (ORDER BY m.ordem, a.ordem, a.id) AS position
-    FROM aulas a JOIN modulos m ON m.id = a.id_modulo WHERE a.id_curso = $1
+    FROM aulas a JOIN modulo m ON m.id = a.id_modulo WHERE a.id_curso = $1
   ) UPDATE aulas a SET ordem = ordered.position FROM ordered
     WHERE a.id = ordered.id AND a.ordem <> ordered.position`,
     [courseId],

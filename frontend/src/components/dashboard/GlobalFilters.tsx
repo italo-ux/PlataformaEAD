@@ -172,25 +172,7 @@ export function GlobalFilters({
 
   return (
     <div className="rounded-2xl border border-blue-100 bg-white shadow-sm">
-      {/* Desktop: inline filters */}
-      <div className="hidden lg:block p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-[#25304a]">Filtros globais</h3>
-          {hasActiveFilters && (
-            <button
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-              disabled={loading}
-            >
-              <X size={14} /> Limpar
-            </button>
-          )}
-        </div>
-        {renderFiltersContent()}
-      </div>
-
-      {/* Mobile: collapsible with <details>/<summary> */}
-      <details className="lg:hidden group">
+      <details className="group">
         <summary
           className="flex items-center justify-between p-4 cursor-pointer list-none min-h-11"
           aria-label={hasActiveFilters ? `Filtros globais, ${activeFiltersCount} ativos` : "Filtros globais"}

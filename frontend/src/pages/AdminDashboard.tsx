@@ -229,8 +229,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        <AdminRanking />
-
         <GlobalFilters
           filters={filters}
           onFiltersChange={setFilters}
@@ -238,6 +236,8 @@ export default function AdminDashboard() {
           trilhas={trilhas}
           loading={loading}
         />
+
+        <AdminRanking />
 
         <section className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {kpiCards.map((card) => (

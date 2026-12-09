@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
   BookOpen,
@@ -14,12 +14,14 @@ import {
   Shield,
   UserRound,
   UsersRound,
+  Upload,
   X,
 } from "lucide-react";
 import Footer from "../components/Footer/Footer";
 import Navbar from "../components/Navbar/Navbar";
 import AdminUserManagement from "../components/AdminUserManagement";
 import AdminTrailManagement from "../components/AdminTrailManagement";
+import AdminCourseImport from "../components/AdminCourseImport";
 import StudentLearningProfile from "../components/StudentLearningProfile";
 import type { User } from "../data/userMock";
 import { useAuth } from "../context/auth-context";
@@ -268,6 +270,16 @@ export default function ProfilePage() {
   const [deletionPassword, setDeletionPassword] = useState("");
   const [deletionError, setDeletionError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const deletionButtonRef = useRef<HTMLButtonElement>(null);
+  const deletionDialogRef = useRef<HTMLDivElement>(null);
+
+  function closeDeletion() {
+    if (deleting) return;
+    setConfirmingDeletion(false);
+    setDeletionPassword("");
+    setDeletionError("");
+    deletionButtonRef.current?.focus();
+  }
 
   async function confirmDeletion(event: React.FormEvent) {
     event.preventDefault();
@@ -574,6 +586,7 @@ export default function ProfilePage() {
               </button>
               {user.role === "admin" && (
                 <>
+                  <a href="#importar-cursos" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-950"><Upload className="h-4 w-4" /> Importar cursos</a>
                   <a
                     href="#gerenciar-trilhas"
                     onClick={() => setIsTrailManagementOpen(true)}
@@ -751,63 +764,44 @@ export default function ProfilePage() {
               </form>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              {confirmingDeletion ? (
-                <form onSubmit={confirmDeletion} className="space-y-4">
-                  <h2 className="font-bold">Apagar minha conta</h2>
-                  <p>
-                    Esta ação é permanente.{" "}
-                    {user.role === "aluno"
+            <div className="py-4">
+              <button ref={deletionButtonRef} type="button" className="rounded-lg bg-red-700 px-5 py-3 font-bold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => setConfirmingDeletion(true)}>
+                Excluir minha conta
+              </button>
+            </div>
+            {confirmingDeletion && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDeletion(); }}>
+                <div ref={deletionDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-description" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl sm:p-8" onKeyDown={(event) => {
+                  if (event.key === "Escape") { event.preventDefault(); closeDeletion(); }
+                  if (event.key !== "Tab") return;
+                  const controls = deletionDialogRef.current?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)');
+                  if (!controls?.length) return;
+                  const first = controls[0];
+                  const last = controls[controls.length - 1];
+                  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+                }}>
+                  <form onSubmit={confirmDeletion} className="space-y-5">
+                    <h2 id="delete-account-title" className="text-xl font-black text-slate-900">Excluir minha conta</h2>
+                    <p id="delete-account-description" className="text-sm leading-6 text-slate-600">Esta ação é permanente. {user.role === "aluno"
                       ? "Seus dados, matrículas, progresso e certificados serão apagados."
-                      : "Seus dados pessoais serão apagados. Seus cursos e aulas continuarão na plataforma."}
-                  </p>
-                  <label className="block">
-                    Senha atual
-                    <input
-                      type="password"
-                      required
-                      autoComplete="current-password"
-                      className="mt-1 block rounded-lg border p-2"
-                      value={deletionPassword}
-                      onChange={(event) => setDeletionPassword(event.target.value)}
-                    />
-                  </label>
-                  {deletionError && (
-                    <p role="alert" className="text-red-700">
-                      {deletionError}
-                    </p>
-                  )}
-                  <div className="flex gap-4">
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={() => {
-                        setConfirmingDeletion(false);
-                        setDeletionPassword("");
-                        setDeletionError("");
-                      }}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-red-700 px-4 py-2 text-white"
-                      disabled={deleting}
-                    >
-                      {deleting ? "Apagando..." : "Apagar definitivamente"}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="font-semibold text-red-700"
-                  onClick={() => setConfirmingDeletion(true)}
-                >
-                  Apagar minha conta
-                </button>
-              )}
-            </section>
+                      : "Seus dados pessoais serão apagados. Seus cursos e aulas continuarão na plataforma."}</p>
+                    <label className="block text-sm font-bold text-slate-700">Senha atual
+                      <input type="password" required autoFocus autoComplete="current-password"
+                        className="mt-2 block w-full rounded-lg border border-slate-300 px-4 py-3 focus:border-red-600 focus:outline-none"
+                        value={deletionPassword} onChange={(event) => setDeletionPassword(event.target.value)} />
+                    </label>
+                    {deletionError && <p role="alert" className="text-sm text-red-700">{deletionError}</p>}
+                    <div className="flex flex-wrap justify-end gap-3">
+                      <button type="button" disabled={deleting} onClick={closeDeletion} className="rounded-lg border border-slate-200 px-4 py-2 font-bold text-slate-700 disabled:opacity-60">Cancelar</button>
+                      <button className="rounded-lg bg-red-700 px-4 py-2 font-bold text-white hover:bg-red-800 disabled:opacity-60" disabled={deleting}>
+                        {deleting ? "Apagando..." : "Apagar definitivamente"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
 
             {user.role === "aluno" && (
               <div id="cursos-e-trilhas" className="scroll-mt-20">
@@ -825,6 +819,7 @@ export default function ProfilePage() {
             {user.role === "admin" && (
               <div className="border-t border-slate-200 bg-white px-5 py-10 sm:px-8 lg:px-12">
                 <div className="mx-auto max-w-3xl space-y-10">
+                  <AdminCourseImport />
                   <section id="gerenciar-trilhas" className="scroll-mt-24">
                     <div className="mb-6">
                       <p className="text-sm font-bold uppercase tracking-[0.14em] text-blue-600">

@@ -61,7 +61,7 @@ export class CursosService {
 
   async findAll(actor?: AuthenticatedUser) {
     const where =
-      (actor?.role === UserRole.ALUNO || actor?.role === UserRole.FUNCIONARIO)
+      actor?.role === UserRole.ALUNO || actor?.role === UserRole.FUNCIONARIO
         ? { status: CursoStatus.PUBLICADO }
         : actor?.role === UserRole.PROFESSOR
           ? [{ status: CursoStatus.PUBLICADO }, { id_instrutor: actor.userId }]
@@ -76,10 +76,15 @@ export class CursosService {
   }
 
   async findOne(id: string, actor?: AuthenticatedUser) {
-    const learner = actor?.role === UserRole.ALUNO || actor?.role === UserRole.FUNCIONARIO;
-    const enrolled = learner && actor
-      ? await this.matriculasRepository.existsBy({ id_usuario: actor.userId, id_curso: id })
-      : false;
+    const learner =
+      actor?.role === UserRole.ALUNO || actor?.role === UserRole.FUNCIONARIO;
+    const enrolled =
+      learner && actor
+        ? await this.matriculasRepository.existsBy({
+            id_usuario: actor.userId,
+            id_curso: id,
+          })
+        : false;
     const curso = await this.cursosRepository.findOneBy(
       learner && !enrolled
         ? { id, status: CursoStatus.PUBLICADO }
@@ -91,13 +96,14 @@ export class CursosService {
           : { id },
     );
 
-    const hiddenFromActor =
-      learner
-        ? enrolled ? curso?.status === CursoStatus.RASCUNHO : curso?.status !== CursoStatus.PUBLICADO
-        : actor?.role === UserRole.PROFESSOR
-          ? curso?.status === CursoStatus.RASCUNHO &&
-            curso.id_instrutor !== actor.userId
-          : false;
+    const hiddenFromActor = learner
+      ? enrolled
+        ? curso?.status === CursoStatus.RASCUNHO
+        : curso?.status !== CursoStatus.PUBLICADO
+      : actor?.role === UserRole.PROFESSOR
+        ? curso?.status === CursoStatus.RASCUNHO &&
+          curso.id_instrutor !== actor.userId
+        : false;
     if (!curso || hiddenFromActor) {
       throw new NotFoundException('Curso não encontrado');
     }
@@ -121,21 +127,28 @@ export class CursosService {
 
   async archive(id: string, actor: AuthenticatedUser) {
     const curso = await this.findManageable(id, actor);
-    if (curso.status !== CursoStatus.PUBLICADO) throw new ConflictException('Apenas cursos publicados podem ser arquivados.');
+    if (curso.status !== CursoStatus.PUBLICADO)
+      throw new ConflictException(
+        'Apenas cursos publicados podem ser arquivados.',
+      );
     curso.status = CursoStatus.ARQUIVADO;
     return this.cursosRepository.save(curso);
   }
 
   async unarchive(id: string, actor: AuthenticatedUser) {
     const curso = await this.findManageable(id, actor);
-    if (curso.status !== CursoStatus.ARQUIVADO) throw new ConflictException('Este curso não está arquivado.');
+    if (curso.status !== CursoStatus.ARQUIVADO)
+      throw new ConflictException('Este curso não está arquivado.');
     curso.status = CursoStatus.PUBLICADO;
     return this.cursosRepository.save(curso);
   }
 
   async findManageable(id: string, actor: AuthenticatedUser) {
     const curso = await this.findOne(id);
-    if (actor.role !== UserRole.ADMIN && (actor.role !== UserRole.PROFESSOR || curso.id_instrutor !== actor.userId)) {
+    if (
+      actor.role !== UserRole.ADMIN &&
+      (actor.role !== UserRole.PROFESSOR || curso.id_instrutor !== actor.userId)
+    ) {
       throw new ForbiddenException('Você não pode gerenciar este curso');
     }
     return curso;
@@ -160,7 +173,10 @@ export class CursosService {
         .where('curso.id = :id', { id })
         .getOne();
       if (!lockedCourse) throw new NotFoundException('Curso não encontrado');
-      if (lockedCourse.status !== CursoStatus.RASCUNHO) throw new ConflictException('Somente cursos em rascunho podem ser publicados.');
+      if (lockedCourse.status !== CursoStatus.RASCUNHO)
+        throw new ConflictException(
+          'Somente cursos em rascunho podem ser publicados.',
+        );
 
       const lessons = await manager.getRepository(Aula).find({
         where: { curso: { id } },
@@ -225,13 +241,18 @@ export class CursosService {
             `Informe uma URL válida e a duração em segundos da aula "${lesson.titulo}" antes de publicar.`,
           );
         }
-        if (lesson.youtube_embeddable !== true || lesson.youtube_video_id !== videoId) {
-          throw new ConflictException(`Abra a aula "${lesson.titulo}" e salve um vídeo reproduzível antes de publicar.`);
+        if (
+          lesson.youtube_embeddable !== true ||
+          lesson.youtube_video_id !== videoId
+        ) {
+          throw new ConflictException(
+            `Abra a aula "${lesson.titulo}" e salve um vídeo reproduzível antes de publicar.`,
+          );
         }
       });
 
-      const empty = await manager.query(
-        'SELECT titulo FROM modulos m WHERE id_curso=$1 AND NOT EXISTS (SELECT 1 FROM aulas WHERE id_modulo=m.id) LIMIT 1',
+      const empty = await manager.query<Array<{ titulo: string }>>(
+        'SELECT titulo FROM modulo m WHERE id_curso=$1 AND NOT EXISTS (SELECT 1 FROM aulas WHERE id_modulo=m.id) LIMIT 1',
         [id],
       );
       if (empty.length)
@@ -315,7 +336,7 @@ export class CursosService {
           studentName: enrollment.usuario.name,
           courseName: enrollment.curso.nome,
           courseHours: enrollment.curso.carga_horaria ?? 0,
-            templateId: enrollment.curso.certificado_id,
+          templateId: enrollment.curso.certificado_id,
           completedAt: enrollment.concluido_em!,
         });
       }
@@ -328,11 +349,6 @@ export class CursosService {
     actor: AuthenticatedUser,
   ) {
     const curso = await this.findManageable(id, actor);
-    if (curso.status === CursoStatus.PUBLICADO) {
-      throw new ConflictException(
-        'Cursos publicados não podem ser editados. Corrija somente URLs de vídeos indisponíveis.',
-      );
-    }
     await this.assertCertificateTemplate(updateCursoDto.certificado_id);
     const updatedCurso = this.cursosRepository.merge(curso, updateCursoDto);
     return this.cursosRepository.save(updatedCurso);
@@ -367,19 +383,29 @@ export class CursosService {
   }
 
   private async assertCertificateTemplate(templateId?: string | null) {
-    if (templateId && !(await this.dataSource.getRepository(CertificateTemplate).existsBy({ id: templateId }))) {
+    if (
+      templateId &&
+      !(await this.dataSource
+        .getRepository(CertificateTemplate)
+        .existsBy({ id: templateId }))
+    ) {
       throw new NotFoundException('Modelo de certificado não encontrado.');
     }
   }
 
   private async visibleCourses(courses: Curso[], actor: AuthenticatedUser) {
     const accessible = courses.filter((course) =>
-      (actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO)
+      actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO
         ? course.status === CursoStatus.PUBLICADO &&
-          !(actor.role === UserRole.ALUNO && course.publico_alvo === 'funcionarios') &&
+          !(
+            actor.role === UserRole.ALUNO &&
+            course.publico_alvo === 'funcionarios'
+          ) &&
           (course.disponibilidade_dias == null ||
             (course.publicado_em != null &&
-              new Date(course.publicado_em).getTime() + course.disponibilidade_dias * 86400000 > Date.now()))
+              new Date(course.publicado_em).getTime() +
+                course.disponibilidade_dias * 86400000 >
+                Date.now()))
         : actor.role === UserRole.PROFESSOR
           ? course.status === CursoStatus.PUBLICADO ||
             course.id_instrutor === actor.userId
@@ -411,7 +437,7 @@ export class CursosService {
         videos_indisponiveis: availability.unavailableLessons,
       });
     });
-    return (actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO)
+    return actor.role === UserRole.ALUNO || actor.role === UserRole.FUNCIONARIO
       ? checked.filter((course) => !course.conteudo_indisponivel)
       : checked;
   }

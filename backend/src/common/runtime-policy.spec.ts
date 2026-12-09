@@ -24,5 +24,4 @@ describe('runtime safety policy', () => {
       schemaSynchronizationEnabled({ DB_SYNCHRONIZE: 'true' }),
     ).toThrow('DB_SYNCHRONIZE deve ser false');
   });
-
 });

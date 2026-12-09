@@ -177,6 +177,174 @@ function AuthenticatedNavigation({
 
   const labelClass = collapsed ? "lg:sr-only" : "";
 
+  const navigationSection = (
+    <div
+      className={`px-3 ${user.role === "admin" ? "pt-6" : "pt-5"} ${
+        collapsed ? "lg:px-3" : ""
+      }`}
+    >
+      <p
+        className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
+      >
+        Navegação
+      </p>
+      <nav className="nav-links mt-3 space-y-1.5">
+        {mainItems.map((item) => {
+          const Icon = item.icon;
+          const canAddCourses =
+            item.to === "/courses" &&
+            (user.role === "admin" || user.role === "professor");
+
+          return (
+            <div key={item.to}>
+              <div className="relative">
+                <NavLink
+                  to={item.to}
+                  end={item.to === "/home"}
+                  onClick={closeMobile}
+                  className={({ isActive }) =>
+                    `${itemClass({ isActive })} ${
+                      canAddCourses
+                        ? collapsed
+                          ? "pr-11 lg:pr-3"
+                          : "pr-11"
+                        : ""
+                    }`
+                  }
+                  title={collapsed ? item.label : undefined}
+                >
+                  <Icon size={20} className="shrink-0" />
+                  <span className={labelClass}>{item.label}</span>
+                </NavLink>
+                {canAddCourses && !collapsed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMobile();
+                      navigate("/professor/cursos/novo");
+                    }}
+                    className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    aria-label="Adicionar curso"
+                    title="Adicionar curso"
+                  >
+                    <PlusCircle size={18} />
+                  </button>
+                )}
+              </div>
+              {canAddCourses && collapsed && (
+                <NavLink
+                  to="/professor/cursos/novo"
+                  onClick={closeMobile}
+                  className={`${itemClass({ isActive: false })} mt-1.5`}
+                  title="Adicionar curso"
+                  aria-label="Adicionar curso"
+                >
+                  <PlusCircle size={20} className="shrink-0" />
+                  <span className={labelClass}>Adicionar curso</span>
+                </NavLink>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+    </div>
+  );
+
+  const areaSection = (
+    <div className={`px-3 ${user.role === "admin" ? "pt-5" : "mt-6"}`}>
+      <p
+        className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
+      >
+        Minha área
+      </p>
+      <div className="mt-3 space-y-1.5">
+        {user.role === "professor" && (
+          <div
+            className={`space-y-1 rounded-2xl border border-white/10 bg-white/5 p-1 ${
+              collapsed
+                ? "lg:border-transparent lg:bg-transparent lg:p-0"
+                : ""
+            }`}
+            aria-label="Gestão dos meus cursos"
+          >
+            <Link
+              to="/courses?filtro=meus"
+              onClick={closeMobile}
+              className={itemClass({
+                isActive:
+                  location.pathname === "/courses" &&
+                  new URLSearchParams(location.search).get("filtro") ===
+                    "meus",
+              })}
+              title="Meus cursos"
+              aria-label="Meus cursos"
+            >
+              <BookOpen size={20} className="shrink-0" />
+              <span className={labelClass}>Meus cursos</span>
+              {courseCount !== null && (
+                <span
+                  aria-hidden="true"
+                  className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${
+                    collapsed ? "lg:hidden" : ""
+                  }`}
+                >
+                  {courseCount}
+                </span>
+              )}
+            </Link>
+            <Link
+              to="/courses?filtro=rascunhos"
+              onClick={closeMobile}
+              className={itemClass({
+                isActive:
+                  location.pathname === "/courses" &&
+                  new URLSearchParams(location.search).get("filtro") ===
+                    "rascunhos",
+              })}
+              title="Rascunhos"
+              aria-label="Rascunhos"
+            >
+              <FilePenLine size={20} className="shrink-0" />
+              <span className={labelClass}>Rascunhos</span>
+              {draftCount !== null && (
+                <span
+                  aria-hidden="true"
+                  className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${
+                    collapsed ? "lg:hidden" : ""
+                  }`}
+                >
+                  {draftCount}
+                </span>
+              )}
+            </Link>
+          </div>
+        )}
+        {(user.role === "aluno" || user.role === "funcionario") && (
+          <NavLink
+            to="/dashboard"
+            onClick={closeMobile}
+            className={itemClass}
+            title={collapsed ? "Meu Desempenho" : undefined}
+          >
+            <BarChart3 size={20} className="shrink-0" />
+            <span className={labelClass}>Meu Desempenho</span>
+          </NavLink>
+        )}
+        {user.role === "admin" && (
+          <NavLink
+            to="/admin/estatisticas"
+            onClick={closeMobile}
+            className={itemClass}
+            title={collapsed ? "Estatísticas" : undefined}
+          >
+            <BarChart3 size={20} className="shrink-0" />
+            <span className={labelClass}>Estatísticas</span>
+          </NavLink>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className={hideTopbar ? "h-0" : "h-[72px]"}>
       {mobileOpen && (
@@ -244,218 +412,68 @@ function AuthenticatedNavigation({
           </div>
         </div>
 
-        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
-          <div className={`px-3 pt-5 ${collapsed ? "lg:px-3" : ""}`}>
-            <p
-              className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
-            >
-              Navegação
-            </p>
-            <nav className="nav-links mt-3 space-y-1.5">
-              {mainItems.map((item) => {
-                const Icon = item.icon;
-                const canAddCourses =
-                  item.to === "/courses" &&
-                  (user.role === "admin" || user.role === "professor");
+        <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {user.role === "admin" ? (
+            <>
+              {areaSection}
+              {navigationSection}
+            </>
+          ) : (
+            <>
+              {navigationSection}
+              {areaSection}
+            </>
+          )}
 
-                return (
-                  <div key={item.to}>
-                    <div className="relative">
-                      <NavLink
-                        to={item.to}
-                        end={item.to === "/home"}
-                        onClick={closeMobile}
-                        className={({ isActive }) =>
-                          `${itemClass({ isActive })} ${
-                            canAddCourses
-                              ? collapsed
-                                ? "pr-11 lg:pr-3"
-                                : "pr-11"
-                              : ""
-                          }`
-                        }
-                        title={collapsed ? item.label : undefined}
-                      >
-                        <Icon size={20} className="shrink-0" />
-                        <span className={labelClass}>{item.label}</span>
-                      </NavLink>
-                      {canAddCourses && !collapsed && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            closeMobile();
-                            navigate("/professor/cursos/novo");
-                          }}
-                          className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
-                          aria-label="Adicionar curso"
-                          title="Adicionar curso"
-                        >
-                          <PlusCircle size={18} />
-                        </button>
-                      )}
+          {user.role !== "admin" && (
+            <div
+              className={`mx-3 mb-5 mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 ${
+                collapsed ? "lg:hidden" : ""
+              }`}
+            >
+              {user.role === "aluno" || user.role === "funcionario" ? (
+                <>
+                  <p className="text-xs font-semibold text-blue-300">
+                    Sua próxima aula
+                  </p>
+                  <p className="mt-2 line-clamp-2 text-sm font-bold">
+                    {summaryUnavailable
+                      ? "Explore sua jornada"
+                      : (nextCourse?.curso.nome ?? "Comece uma nova jornada")}
+                  </p>
+                  {nextCourse && (
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full bg-blue-400"
+                        style={{ width: `${nextCourse.progresso}%` }}
+                      />
                     </div>
-                    {canAddCourses && collapsed && (
-                      <NavLink
-                        to="/professor/cursos/novo"
-                        onClick={closeMobile}
-                        className={`${itemClass({ isActive: false })} mt-1.5`}
-                        title="Adicionar curso"
-                        aria-label="Adicionar curso"
-                      >
-                        <PlusCircle size={20} className="shrink-0" />
-                        <span className={labelClass}>Adicionar curso</span>
-                      </NavLink>
-                    )}
-                  </div>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="mt-6 px-3">
-            <p
-              className={`px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 ${labelClass}`}
-            >
-              Minha área
-            </p>
-            <div className="mt-3 space-y-1.5">
-              {user.role === "professor" && (
-                <div
-                  className={`space-y-1 rounded-2xl border border-white/10 bg-white/5 p-1 ${
-                    collapsed
-                      ? "lg:border-transparent lg:bg-transparent lg:p-0"
-                      : ""
-                  }`}
-                  aria-label="Gestão dos meus cursos"
-                >
+                  )}
                   <Link
-                    to="/courses?filtro=meus"
+                    to={
+                      nextCourse ? `/courses/${nextCourse.curso.id}` : "/courses"
+                    }
                     onClick={closeMobile}
-                    className={itemClass({
-                      isActive:
-                        location.pathname === "/courses" &&
-                        new URLSearchParams(location.search).get("filtro") ===
-                          "meus",
-                    })}
-                    title="Meus cursos"
-                    aria-label="Meus cursos"
+                    className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-blue-300 hover:text-white"
                   >
-                    <BookOpen size={20} className="shrink-0" />
-                    <span className={labelClass}>Meus cursos</span>
-                    {courseCount !== null && (
-                      <span
-                        aria-hidden="true"
-                        className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${
-                          collapsed ? "lg:hidden" : ""
-                        }`}
-                      >
-                        {courseCount}
-                      </span>
-                    )}
+                    {nextCourse ? "Continuar curso" : "Explorar cursos"}
+                    <ChevronRight size={14} />
                   </Link>
-                  <Link
-                    to="/courses?filtro=rascunhos"
-                    onClick={closeMobile}
-                    className={itemClass({
-                      isActive:
-                        location.pathname === "/courses" &&
-                        new URLSearchParams(location.search).get("filtro") ===
-                          "rascunhos",
-                    })}
-                    title="Rascunhos"
-                    aria-label="Rascunhos"
-                  >
-                    <FilePenLine size={20} className="shrink-0" />
-                    <span className={labelClass}>Rascunhos</span>
-                    {draftCount !== null && (
-                      <span
-                        aria-hidden="true"
-                        className={`ml-auto rounded-lg bg-white/10 px-2 py-0.5 text-xs ${
-                          collapsed ? "lg:hidden" : ""
-                        }`}
-                      >
-                        {draftCount}
-                      </span>
-                    )}
-                  </Link>
-                </div>
-              )}
-              {(user.role === "aluno" || user.role === "funcionario") && (
-                <NavLink
-                  to="/dashboard"
-                  onClick={closeMobile}
-                  className={itemClass}
-                  title={collapsed ? "Meu Desempenho" : undefined}
-                >
-                  <BarChart3 size={20} className="shrink-0" />
-                  <span className={labelClass}>Meu Desempenho</span>
-                </NavLink>
-              )}
-              {user.role === "admin" && (
-                <NavLink
-                  to="/admin/estatisticas"
-                  onClick={closeMobile}
-                  className={itemClass}
-                  title={collapsed ? "Estatísticas" : undefined}
-                >
-                  <BarChart3 size={20} className="shrink-0" />
-                  <span className={labelClass}>Estatísticas</span>
-                </NavLink>
-              )}
+                </>
+              ) : user.role === "professor" ? (
+                <>
+                  <p className="text-xs font-semibold text-blue-300">
+                    Sua sala de criação
+                  </p>
+                  <p className="mt-2 text-sm font-bold">
+                    {summaryUnavailable || courseCount === null
+                      ? "Organize seus próximos cursos"
+                      : `${courseCount} cursos · ${draftCount ?? 0} rascunhos`}
+                  </p>
+                </>
+              ) : null}
             </div>
-          </div>
-
-          <div
-            className={`mx-3 mb-5 mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 ${
-              collapsed ? "lg:hidden" : ""
-            }`}
-          >
-            {user.role === "aluno" || user.role === "funcionario" ? (
-              <>
-                <p className="text-xs font-semibold text-blue-300">
-                  Sua próxima aula
-                </p>
-                <p className="mt-2 line-clamp-2 text-sm font-bold">
-                  {summaryUnavailable
-                    ? "Explore sua jornada"
-                    : (nextCourse?.curso.nome ?? "Comece uma nova jornada")}
-                </p>
-                {nextCourse && (
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full bg-blue-400"
-                      style={{ width: `${nextCourse.progresso}%` }}
-                    />
-                  </div>
-                )}
-                <Link
-                  to={
-                    nextCourse ? `/courses/${nextCourse.curso.id}` : "/courses"
-                  }
-                  onClick={closeMobile}
-                  className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-blue-300 hover:text-white"
-                >
-                  {nextCourse ? "Continuar curso" : "Explorar cursos"}
-                  <ChevronRight size={14} />
-                </Link>
-              </>
-            ) : user.role === "professor" ? (
-              <>
-                <p className="text-xs font-semibold text-blue-300">
-                  Sua sala de criação
-                </p>
-                <p className="mt-2 text-sm font-bold">
-                  {summaryUnavailable || courseCount === null
-                    ? "Organize seus próximos cursos"
-                    : `${courseCount} cursos · ${draftCount ?? 0} rascunhos`}
-                </p>
-              </>
-            ) : (
-              <p className="text-xs text-slate-400">
-                Gerencie sua plataforma pelo perfil.
-              </p>
-            )}
-          </div>
+          )}
         </div>
 
         <div className="shrink-0 border-t border-white/10 p-3">

@@ -56,5 +56,4 @@ export class UpdateCursoDto {
   @IsString()
   @MaxLength(100)
   nivel?: string;
-
 }

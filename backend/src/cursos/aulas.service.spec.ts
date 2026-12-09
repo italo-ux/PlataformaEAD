@@ -58,10 +58,14 @@ describe('AulasService', () => {
     nextValidationAt: jest.fn(),
   } as unknown as jest.Mocked<YoutubeVideoValidationService>;
   const manager = {
-    findOne: jest.fn(), existsBy: jest.fn(), query: jest.fn(),
+    findOne: jest.fn(),
+    existsBy: jest.fn(),
+    query: jest.fn(),
     getRepository: () => repository,
   };
-  const db = { transaction: (work: (m: typeof manager) => unknown) => work(manager) } as unknown as DataSource;
+  const db = {
+    transaction: (work: (m: typeof manager) => unknown) => work(manager),
+  } as unknown as DataSource;
   const service = new AulasService(
     repository,
     enrollmentsRepository,
@@ -73,7 +77,9 @@ describe('AulasService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     youtubeValidation.validateVideo.mockResolvedValue(true);
-    manager.findOne.mockImplementation(entity => entity === Curso ? course : { id: "module" });
+    manager.findOne.mockImplementation((entity) =>
+      entity === Curso ? course : { id: 'module' },
+    );
     repository.findOne.mockResolvedValue(lesson);
     enrollmentsRepository.existsBy.mockResolvedValue(false);
     youtubeValidation.validateVideo.mockResolvedValue(true);
@@ -99,7 +105,10 @@ describe('AulasService', () => {
         actor,
       ),
     ).resolves.toEqual(lesson);
-    expect(manager.findOne).toHaveBeenCalledWith(Curso, expect.objectContaining({ where: { id: course.id } }));
+    expect(manager.findOne).toHaveBeenCalledWith(
+      Curso,
+      expect.objectContaining({ where: { id: course.id } }),
+    );
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ id_instrutor: actor.userId, curso: course }),
     );

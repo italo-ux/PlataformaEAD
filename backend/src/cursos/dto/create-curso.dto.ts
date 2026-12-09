@@ -55,5 +55,4 @@ export class CreateCursoDto {
   @IsString()
   @MaxLength(100)
   nivel?: string;
-
 }

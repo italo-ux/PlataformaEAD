@@ -49,7 +49,12 @@ export class ModulosController {
   ) {}
 
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.PROFESSOR, UserRole.ALUNO, UserRole.FUNCIONARIO)
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.PROFESSOR,
+    UserRole.ALUNO,
+    UserRole.FUNCIONARIO,
+  )
   async list(@Param('cursoId', ParseUUIDPipe) id: string, @Req() req: Session) {
     await this.courses.findOne(id, req.user);
     return this.modules.list(id);

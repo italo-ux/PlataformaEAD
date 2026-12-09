@@ -117,7 +117,12 @@ export class JornadaController {
   }
 
   @Post('cursos/:courseId/aulas/:lessonId/validar-video')
-  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.FUNCIONARIO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+  )
   validateVideo(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Param('lessonId', new ParseUUIDPipe()) lessonId: string,
@@ -152,7 +157,12 @@ export class JornadaController {
   }
 
   @Get('cursos/:courseId/jornada')
-  @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO, UserRole.PROFESSOR, UserRole.ADMIN)
+  @Roles(
+    UserRole.ALUNO,
+    UserRole.FUNCIONARIO,
+    UserRole.PROFESSOR,
+    UserRole.ADMIN,
+  )
   getJourney(
     @Param('courseId', new ParseUUIDPipe()) courseId: string,
     @Req() request: Request & { user: AuthenticatedUser },

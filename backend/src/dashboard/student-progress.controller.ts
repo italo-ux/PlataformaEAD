@@ -14,11 +14,16 @@ export class StudentProgressController {
 
   @Get('aluno/conquistas')
   @Roles(UserRole.ALUNO, UserRole.FUNCIONARIO)
-  achievements(@Req() req: Request & { user: AuthenticatedUser }, @Query('filter') filter?: string) {
+  achievements(
+    @Req() req: Request & { user: AuthenticatedUser },
+    @Query('filter') filter?: string,
+  ) {
     return this.progress.getAchievements(req.user.userId, filter);
   }
 
   @Get('admin/ranking')
   @Roles(UserRole.ADMIN)
-  ranking() { return this.progress.getRanking(); }
+  ranking() {
+    return this.progress.getRanking();
+  }
 }

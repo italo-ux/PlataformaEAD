@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 import { Curso } from './curso.entity';
 
-@Entity('modulos')
+@Entity('modulo')
 export class Modulo {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column('uuid') id_curso!: string;
