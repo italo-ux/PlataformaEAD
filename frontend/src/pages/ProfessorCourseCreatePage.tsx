@@ -1,3 +1,4 @@
+import CertificatePreview from "../components/CertificatePreview";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   Navigate,
@@ -74,6 +75,8 @@ export default function ProfessorCourseCreatePage() {
   const [unavailableVideos, setUnavailableVideos] = useState<Array<{ id: string; titulo: string }>>([]);
   const [validationPending, setValidationPending] = useState(false);
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const defaultTemplate = templates.find((template) => template.isDefault);
   const [templatesError, setTemplatesError] = useState(false);
   const [step, setStep] = useState<"aulas" | "certificado" | "publico">("aulas");
   const [savingStep, setSavingStep] = useState(false);
@@ -81,7 +84,7 @@ export default function ProfessorCourseCreatePage() {
   const [publicationComplete, setPublicationComplete] = useState(false);
 
   useEffect(() => {
-    void certificateService.listTemplates().then((items) => setTemplates(Array.isArray(items) ? items : [])).catch(() => setTemplatesError(true));
+    void certificateService.listTemplates().then((items) => setTemplates(Array.isArray(items) ? items : [])).catch(() => setTemplatesError(true)).finally(() => setTemplatesLoading(false));
   }, []);
 
   useEffect(() => {
@@ -538,19 +541,32 @@ export default function ProfessorCourseCreatePage() {
                 {templatesError && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">Não foi possível carregar os modelos de certificado. Recarregue a página para tentar novamente.</p>}
                 {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
                 {status && <p role="status" className="mt-3 text-sm font-semibold text-emerald-700">{status}</p>}
-                <div className="mt-5 flex items-end gap-3">
-                  <label className="block min-w-0 flex-1 text-sm font-bold text-[#25304a]">
-                    Modelo de certificado
-                    <select disabled={savingStep || templatesError} value={form.certificado_id} onChange={(event) => setForm((current) => ({ ...current, certificado_id: event.target.value }))} className={`${fieldClass} mt-2 disabled:opacity-70`}>
-                      <option value="">Modelo padrão</option>
-                      {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-                    </select>
-                  </label>
-                  {user.role === "admin" && <button type="button" aria-label="Criar modelo de certificado" title="Criar modelo de certificado" disabled={savingStep} onClick={() => setCreatingTemplate(true)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border-2 border-blue-200 text-blue-700 hover:bg-blue-50 disabled:opacity-60"><Plus size={22} /></button>}
-                </div>
+                {templatesLoading && <p role="status" className="mt-4 text-sm">Carregando modelos…</p>}
+                {!templatesLoading && !templatesError && (
+                  <fieldset disabled={savingStep} className="mt-5 min-w-0">
+                    <legend className="font-bold text-[#25304a]">Modelo de certificado</legend>
+                    <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+                      {[
+                        { id: "", name: "Usar padrão da plataforma", template: defaultTemplate },
+                        ...templates.map((template) => ({ id: template.id, name: template.name, template })),
+                      ].map(({ id, name, template }) => (
+                        <label key={id} className="min-w-0 cursor-pointer rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2">
+                          {template && <div aria-hidden="true"><CertificatePreview template={template} /></div>}
+                          <span className="mt-3 flex items-center gap-2 font-bold text-[#25304a]">
+                            <input type="radio" name="certificate-template" aria-label={name} value={id} checked={form.certificado_id === id}
+                              onChange={() => setForm((current) => ({ ...current, certificado_id: id }))} />
+                            {name}
+                          </span>
+                          {!id && defaultTemplate && <span className="ml-5 text-sm text-slate-600">Atual: {defaultTemplate.name}</span>}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+                {user.role === "admin" && <button type="button" disabled={savingStep || templatesLoading} onClick={() => setCreatingTemplate(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50"><Plus size={18} />Criar modelo de certificado</button>}
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                   <button type="button" onClick={() => setStep("aulas")} disabled={savingStep} className="rounded-lg border border-gray-200 px-5 py-3 font-bold text-slate-600">Voltar</button>
-                  <button type="button" onClick={() => void saveStep("certificado")} disabled={savingStep || templatesError} className="rounded-lg bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{savingStep ? "Salvando..." : "Salvar certificado"}</button>
+                  <button type="button" onClick={() => void saveStep("certificado")} disabled={savingStep || templatesError || templatesLoading} className="rounded-lg bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">{savingStep ? "Salvando..." : "Salvar certificado"}</button>
                 </div>
               </section>
             )}

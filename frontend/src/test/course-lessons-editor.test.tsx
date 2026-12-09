@@ -463,7 +463,8 @@ describe("ProfessorCourseCreatePage", () => {
     expect(screen.queryByLabelText("Modelo de certificado")).toBeNull();
     expect(screen.queryByLabelText("Público do curso")).toBeNull();
     await user.click(screen.getByRole("button", { name: /Próxima etapa: certificado/ }));
-    await user.selectOptions(screen.getByLabelText("Modelo de certificado"), "modelo-1");
+    expect((await screen.findByRole("radio", { name: "Usar padrão da plataforma" }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "Modelo de teste" }));
     await user.click(screen.getByRole("button", { name: "Salvar certificado" }));
     await waitFor(() => expect(update).toHaveBeenCalledWith(courseId, { certificado_id: "modelo-1" }));
     expect(await screen.findByLabelText("Público do curso")).toBeTruthy();
