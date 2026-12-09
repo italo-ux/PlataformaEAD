@@ -28,6 +28,38 @@ import { formatDigitalDuration } from "../utils/duration";
 import QuizLesson from "../components/QuizLesson";
 import PdfLesson from "../components/PdfLesson";
 
+function CourseDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const paragraph = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const element = paragraph.current;
+    if (!element || expanded) return;
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [expanded, text]);
+
+  return (
+    <div className="mt-3">
+      <p ref={paragraph} id="course-description" className={`whitespace-pre-wrap break-words text-sm leading-6 text-slate-200 ${expanded ? "" : "line-clamp-3"}`}>
+        {text}
+      </p>
+      {(expanded || overflows) && (
+        <button type="button" aria-controls="course-description" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="mt-1 rounded text-sm font-semibold text-blue-200 underline underline-offset-4 hover:text-white">
+          {expanded ? "Ler menos" : "Ler mais"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function CourseView() {
   const navigate = useNavigate();
   const { courseId, lessonId } = useParams();
@@ -266,14 +298,14 @@ export default function CourseView() {
               </div>
             )}
             {!journey.matricula && (
-              <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-slate-300/50">
-                <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)]">
-                  <div className="relative min-h-[260px] overflow-hidden bg-slate-100 sm:min-h-[340px] lg:min-h-[410px]">
+              <section className="overflow-hidden rounded-[28px] border border-slate-800 bg-[#1b2029] text-white shadow-lg">
+                <div className="grid items-start gap-6 p-5 sm:p-7 lg:grid-cols-2 lg:gap-8">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-xl lg:col-start-2 lg:row-start-1">
                     {course.url_foto ? (
                       <img
                         src={course.url_foto}
                         alt={`Capa do curso ${course.nome}`}
-                        className="absolute inset-0 h-full w-full object-cover object-center"
+                        className="absolute inset-0 h-full w-full object-contain object-center"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#172033] via-[#24365c] to-[#3567d5] text-white">
@@ -290,7 +322,7 @@ export default function CourseView() {
                     )}
                   </div>
 
-                  <div className="flex flex-col p-6 sm:p-8 lg:p-10">
+                  <div className="min-w-0 self-center lg:col-start-1 lg:row-start-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-blue-700 ring-1 ring-blue-100">
                         {course.categoria ?? "Curso"}
@@ -302,15 +334,13 @@ export default function CourseView() {
                       )}
                     </div>
 
-                    <h1 className="mt-6 text-3xl font-black leading-tight tracking-tight text-[#172033] sm:text-4xl">
+                    <h1 className="mt-4 break-words text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl">
                       {course.nome}
                     </h1>
                     {course.id_instrutor === null && <p>Autor removido</p>}
-                    <p className="mt-4 whitespace-pre-wrap text-[15px] leading-7 text-slate-600">
-                      {course.descricao ?? "Sem descrição disponível."}
-                    </p>
+                    <CourseDescription key={course.id} text={course.descricao || "Sem descrição disponível."} />
 
-                    <div className="mt-7 flex flex-wrap gap-2">
+                    <div className="mt-5 flex flex-wrap gap-2">
                       {(user?.role === "aluno" || user?.role === "funcionario") && !journey.matricula && (
                         <button
                           type="button"
@@ -345,7 +375,7 @@ export default function CourseView() {
                             </button>
                           )}
                           {(course.status === "publicado" || course.status === "arquivado") && (
-                            <button type="button" disabled={changingArchive} className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 px-5 py-3 font-bold text-slate-700 disabled:opacity-60" onClick={() => void (async () => {
+                            <button type="button" disabled={changingArchive} className="inline-flex min-h-12 items-center rounded-xl border border-slate-500 px-5 py-3 font-bold text-white disabled:opacity-60" onClick={() => void (async () => {
                               setChangingArchive(true); setError("");
                               try {
                                 if (course.status === "arquivado") await courseService.unarchiveCourse(course.id);
@@ -359,16 +389,16 @@ export default function CourseView() {
                       )}
                     </div>
 
-                    <div className="mt-7 grid gap-3 border-t border-slate-200 pt-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+                    <div className="mt-5 grid gap-3 border-t border-slate-700 pt-4 sm:grid-cols-3">
                       <div className="flex items-center gap-3">
                         <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700">
                           <Clock3 size={18} />
                         </span>
                         <span>
-                          <span className="block text-xs font-semibold text-slate-400">
+                          <span className="block text-xs font-semibold text-slate-300">
                             Carga horária
                           </span>
-                          <span className="text-sm font-black text-[#25304a]">
+                          <span className="text-sm font-black text-white">
                             {course.carga_horaria ?? 0} horas
                           </span>
                         </span>
@@ -378,10 +408,10 @@ export default function CourseView() {
                           <BookOpen size={18} />
                         </span>
                         <span>
-                          <span className="block text-xs font-semibold text-slate-400">
+                          <span className="block text-xs font-semibold text-slate-300">
                             Conteúdo
                           </span>
-                          <span className="text-sm font-black text-[#25304a]">
+                          <span className="text-sm font-black text-white">
                             {journey.aulas.length}{" "}
                             {journey.aulas.length === 1 ? "aula" : "aulas"}
                           </span>
@@ -392,10 +422,10 @@ export default function CourseView() {
                           <GraduationCap size={19} />
                         </span>
                         <span>
-                          <span className="block text-xs font-semibold text-slate-400">
+                          <span className="block text-xs font-semibold text-slate-300">
                             Progresso
                           </span>
-                          <span className="text-sm font-black text-[#25304a]">
+                          <span className="text-sm font-black text-white">
                             {completedLessons} concluídas
                           </span>
                         </span>
