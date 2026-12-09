@@ -546,6 +546,8 @@ function AuthenticatedNavigation({
   );
 }
 
+const publicItems = mainItems.filter((item) => item.to !== "/courses" && item.to !== "/feedback");
+
 function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -560,7 +562,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
           />
         </div>
         <div className="nav-links hidden items-center gap-7 lg:flex">
-          {mainItems.map((item) => (
+          {publicItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -598,7 +600,7 @@ function PublicNavigation({ hideLoginLink }: { hideLoginLink: boolean }) {
       {mobileOpen && (
         <div className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg lg:hidden">
           <div className="space-y-1">
-            {mainItems.map((item) => (
+            {publicItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
