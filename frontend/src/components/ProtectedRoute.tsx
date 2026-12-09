@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import type { UserRole } from "../data/userMock";
 import { useAuth } from "../context/auth-context";
 
@@ -7,6 +7,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
+  const location = useLocation();
   const { loading, user } = useAuth();
 
   if (loading) {
@@ -14,7 +15,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.hash }} />;
   }
 
   if (!allowedRoles.includes(user.role)) {

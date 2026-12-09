@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página não encontrada | Plataforma EAD</title>
+  <script>
+    const trail = location.pathname.match(/^\/trilhas\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i);
+    if (trail) location.replace('/?trilha=' + trail[1] + location.hash);
+  </script>
+</head>
+<body><p>Página não encontrada. <a href="/">Abrir a plataforma</a></p></body>
+</html>

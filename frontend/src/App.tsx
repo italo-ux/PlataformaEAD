@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AboutPage from "./pages/AboutPage";
 import CoursesPage from "./pages/CoursesPage";
 import CourseView from "./pages/CourseView";
@@ -19,12 +19,21 @@ import { AuthProvider } from "./context/AuthContext";
 import CertificateValidationPage from "./pages/CertificateValidationPage";
 import CertificateTemplatesPage from "./pages/CertificateTemplatesPage";
 
+function EntryPage() {
+  const { search, hash } = useLocation();
+  const trailId = new URLSearchParams(search).get("trilha");
+  if (trailId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trailId)) {
+    return <Navigate replace to={`/trilhas/${trailId}${hash}`} />;
+  }
+  return <LoginPage />;
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<LoginPage />} />
+          <Route path="/" element={<EntryPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

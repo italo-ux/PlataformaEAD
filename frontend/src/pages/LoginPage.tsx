@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar/Navbar";
 import Footer from "../components/Footer/Footer";
 import LoginForm from "../components/forms/LoginForm";
@@ -12,6 +12,7 @@ function getPostLoginPath(role: UserRole) {
 }
 
 export default function LoginPage() {
+  const { state } = useLocation();
   const navigate = useNavigate();
 
   const handleSuccess = (user: User) => {
@@ -27,7 +28,9 @@ export default function LoginPage() {
       return;
     }
 
-    navigate(getPostLoginPath(user.role));
+    const from = state?.from;
+    const returnToTrail = typeof from === "string" && /^\/trilhas\/[a-f0-9-]+(?:#editar-cursos)?$/i.test(from);
+    navigate(returnToTrail ? from : getPostLoginPath(user.role));
   };
 
   return (
